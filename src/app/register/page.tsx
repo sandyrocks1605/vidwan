@@ -2,8 +2,8 @@
 
 import { type FormEvent, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 
+import PointerEffects from "@/components/PointerEffects";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
 type FormValues = {
@@ -33,7 +33,10 @@ const initialValues: FormValues = {
 };
 
 const inputClassName =
-  "w-full rounded-xl border border-white/10 bg-[#071321]/80 px-4 py-3.5 text-sm text-white outline-none transition duration-300 placeholder:text-white/25 hover:border-white/20 focus:border-[#2387ff]/60 focus:shadow-[0_0_25px_rgba(35,135,255,0.08)]";
+  "mt-3 h-11 w-full rounded-[5px] border border-white/10 bg-[#07111f] px-3.5 text-[14px] text-[#f4f7fc] outline-none transition placeholder:text-white/25 hover:border-white/20 focus:border-[#477bfa]";
+
+const labelClassName =
+  "block font-mono text-[8.6px] font-normal uppercase tracking-[0.18em] text-[#91a2b8]";
 
 function validate(values: FormValues): FormErrors {
   const errors: FormErrors = {};
@@ -172,132 +175,132 @@ export default function RegisterPage() {
   };
 
   return (
-    <main className="relative min-h-[100dvh] overflow-x-hidden bg-[#071321] px-4 py-4 text-white sm:min-h-screen sm:px-8 sm:py-8">
+    <main className="relative min-h-[100dvh] overflow-x-hidden bg-[#07111f] text-[#f4f7fc]">
       <div
-        className="pointer-events-none absolute inset-0 opacity-80"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[620px]"
         style={{
           background:
-            "radial-gradient(700px circle at 80% 15%, rgba(35,135,255,0.16), transparent 55%), radial-gradient(500px circle at 10% 80%, rgba(35,135,255,0.1), transparent 60%)",
+            "radial-gradient(ellipse 50% 60% at 60% 0%, rgba(71,123,250,0.12), transparent 70%)",
         }}
       />
 
-      <div className="pointer-events-none absolute left-1/2 top-80 h-[650px] w-[650px] -translate-x-1/2 rounded-full border border-[#2387ff]/10" />
-      <div className="pointer-events-none absolute left-1/2 top-80 h-[460px] w-[460px] -translate-x-1/2 rounded-full border border-white/[0.05]" />
-
-      <div className="relative mx-auto w-full max-w-6xl">
-        <nav className="flex items-center justify-between gap-4">
+      <div className="relative mx-auto w-full max-w-[1180px] px-6 pb-20 pt-6 sm:px-10">
+        <header className="flex h-16 items-center justify-between gap-6 border-b border-white/[0.08]">
           <Link
             href="/"
             aria-label="Vidwan home"
-            className="group flex min-h-11 min-w-11 items-center text-white"
+            className="inline-flex items-center text-[12.5px] font-medium tracking-[0.38em] text-[#f4f7fc]"
           >
-            <Image
-              src="/images/vidwan-logo.png"
-              alt="Vidwan"
-              width={128}
-              height={128}
-              className="h-10 w-10 object-contain"
-            />
+            VIDWAN
           </Link>
 
           <Link
             href="/"
-            className="inline-flex min-h-11 items-center text-[10px] uppercase tracking-[0.2em] text-white/55 transition hover:text-white"
+            className="inline-flex min-h-11 items-center font-mono text-[9px] uppercase tracking-[0.2em] text-[#91a2b8] transition hover:text-white"
           >
             ← Back to Vidwan
           </Link>
-        </nav>
-
-        <header className="mx-auto mt-16 max-w-4xl text-center sm:mt-28">
-          <p className="animate-[registrationRise_700ms_ease-out_both] text-[10px] uppercase tracking-[0.45em] text-[#78b8ff] sm:text-xs">
-            Start your journey
-          </p>
-
-          <h1 className="mt-6 animate-[registrationRise_800ms_ease-out_both] text-[2.75rem] font-bold leading-[0.92] tracking-[-0.065em] sm:text-7xl lg:text-[6.5rem]">
-            Your first MUN
-            <span className="block bg-gradient-to-r from-white via-[#b8d9ff] to-[#2387ff] bg-clip-text text-transparent">
-              starts here.
-            </span>
-          </h1>
-
-          <p className="mx-auto mt-6 max-w-2xl animate-[registrationRise_900ms_ease-out_both] text-[15px] leading-7 text-white/55 sm:mt-8 sm:text-lg sm:leading-8">
-            Tell us a little about yourself and we&apos;ll help you find the
-            right starting point.
-          </p>
         </header>
 
-        <section className="relative mx-auto mt-10 max-w-5xl pb-8 sm:mt-20 sm:pb-20">
-          <div className="pointer-events-none absolute -inset-8 rounded-[3rem] bg-[#2387ff]/10 blur-3xl" />
+        <div className="mt-14 grid gap-12 lg:mt-20 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-20">
+          <div className="lg:sticky lg:top-16 lg:self-start">
+            <p className="flex items-center gap-3 font-mono text-[9.2px] uppercase tracking-[0.22em] text-[#91a2b8]">
+              <span aria-hidden="true" className="h-px w-6 bg-[#477bfa]" />
+              Registration
+            </p>
 
-          {isSubmitted ? (
-            <div className="relative overflow-hidden rounded-[2rem] border border-[#2387ff]/30 bg-[#0a1b2e]/90 px-5 py-16 text-center shadow-[0_0_100px_rgba(35,135,255,0.12)] backdrop-blur-xl sm:px-14 sm:py-28">
-              <div className="pointer-events-none absolute left-1/2 top-1/2 h-80 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#2387ff]/20 animate-[successRing_2.4s_ease-in-out_infinite]" />
+            <h1 className="mt-7 text-[2.9rem] font-normal leading-[0.96] tracking-[-0.048em] sm:text-[3.6rem]">
+              Your first MUN
+              <span className="block text-white/40">starts here.</span>
+            </h1>
 
-              <div className="relative">
-                <div className="mx-auto grid h-14 w-14 animate-[checkIn_650ms_ease-out_both] place-items-center rounded-full border border-[#2387ff]/50 bg-[#2387ff]/15 text-2xl text-[#8bc3ff]">
-                  ✓
-                </div>
+            <p className="mt-7 max-w-[38ch] text-[14.6px] leading-[1.75] text-[#91a2b8]">
+              Tell us a little about yourself and we&apos;ll help you find the right starting point.
+            </p>
 
-                <p className="mt-8 text-[10px] uppercase tracking-[0.45em] text-[#78b8ff]">
-                  Vidwan
+            <ol className="mt-10 max-w-[34ch] border-t border-white/[0.08]">
+              {[
+                ["01", "Share the essentials"],
+                ["02", "We suggest a track"],
+                ["03", "Begin your first brief"],
+              ].map(([number, label]) => (
+                <li
+                  key={number}
+                  className="flex items-baseline gap-4 border-b border-white/[0.08] py-3.5 text-[13px] text-white/70"
+                >
+                  <span className="font-mono text-[8.4px] tracking-[0.14em] text-[#91a2b8]/60">
+                    {number}
+                  </span>
+                  {label}
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          <section aria-labelledby="registration-title">
+            {isSubmitted ? (
+              <div className="rounded-[4px] border border-white/[0.08] bg-[#0b192b] px-7 py-16 sm:px-12 sm:py-24">
+                <p className="flex items-center gap-3 font-mono text-[9.2px] uppercase tracking-[0.22em] text-[#91a2b8]">
+                  <span aria-hidden="true" className="h-px w-6 bg-[#477bfa]" />
+                  Registration received
                 </p>
 
-                <h2 className="mt-4 text-4xl font-bold tracking-[-0.06em] sm:text-7xl">
-                  YOU&apos;RE IN.
+                <h2 className="mt-7 text-4xl font-normal tracking-[-0.045em] sm:text-5xl">
+                  You&apos;re in.
                 </h2>
 
-                <p className="mx-auto mt-6 max-w-lg text-lg leading-8 text-white/65">
-                  Your journey starts now.
+                <p className="mt-6 max-w-sm text-[14.6px] leading-[1.75] text-white/75">
+                  Your journey starts now. We&apos;ve received your details and will be in touch
+                  soon.
                 </p>
 
-                <p className="mx-auto mt-4 max-w-lg text-sm leading-6 text-white/35">
-                  We&apos;ve received your details and will be in touch soon.
-                </p>
+                <div className="mt-10 flex flex-wrap gap-3">
+                  <Link
+                    href="/"
+                    className="inline-flex h-11 items-center justify-center rounded-[5px] bg-[#f4f7fc] px-5 text-[13px] font-medium text-[#07111f] transition hover:bg-white"
+                  >
+                    Back to Vidwan
+                  </Link>
+                  <Link
+                    href="/student/login"
+                    className="inline-flex h-11 items-center justify-center rounded-[5px] border border-white/15 px-5 text-[13px] text-white/80 transition hover:border-white/25 hover:text-white"
+                  >
+                    Student sign in
+                  </Link>
+                </div>
 
-                <Link
-                  href="/"
-                  className="mt-10 inline-flex rounded-full border border-white/15 px-6 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70 transition hover:border-[#2387ff]/50 hover:bg-[#2387ff]/10 hover:text-white"
-                >
-                  Back to Vidwan
-                </Link>
+                <div className="mt-12 border-t border-white/[0.08] pt-4 font-mono text-[8.2px] uppercase tracking-[0.18em] text-[#91a2b8]/45">
+                  Think · Speak · Lead
+                </div>
               </div>
-            </div>
-          ) : (
-            <form
-              noValidate
-              onSubmit={handleSubmit}
-              className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-[#0a1b2e]/90 p-5 shadow-[0_0_100px_rgba(35,135,255,0.1)] backdrop-blur-xl animate-[registrationRise_900ms_ease-out_both] sm:p-10 lg:p-14"
-            >
-              <div className="pointer-events-none absolute inset-0 opacity-[0.025]">
-                <div
-                  className="h-full w-full"
-                  style={{
-                    backgroundImage:
-                      "linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)",
-                    backgroundSize: "60px 60px",
-                  }}
-                />
-              </div>
-
-              <div className="relative">
-                <div className="flex flex-col gap-3 border-b border-white/10 pb-6 sm:flex-row sm:items-end sm:justify-between sm:pb-8">
+            ) : (
+              <form
+                noValidate
+                onSubmit={handleSubmit}
+                className="rounded-[4px] border border-white/[0.08] bg-[#0b192b] p-6 sm:p-9"
+              >
+                <div className="flex flex-col gap-3 border-b border-white/[0.08] pb-6 sm:flex-row sm:items-end sm:justify-between">
                   <div>
-                    <p className="text-[10px] uppercase tracking-[0.42em] text-[#78b8ff]">
+                    <p className="font-mono text-[8.6px] uppercase tracking-[0.2em] text-[#91a2b8]">
                       About you
                     </p>
-                    <h2 className="mt-3 text-2xl font-semibold tracking-[-0.04em] sm:text-4xl">
+                    <h2
+                      id="registration-title"
+                      className="mt-3 text-[1.45rem] font-normal leading-[1.15] tracking-[-0.03em] sm:text-[1.7rem]"
+                    >
                       Let&apos;s find your starting point.
                     </h2>
                   </div>
 
-                  <p className="text-sm text-white/40">* Required fields</p>
+                  <p className="font-mono text-[8.2px] uppercase tracking-[0.16em] text-[#91a2b8]/60">
+                    * Required
+                  </p>
                 </div>
 
-                <div className="mt-7 grid gap-x-6 gap-y-6 sm:mt-9 sm:grid-cols-2 sm:gap-y-7">
-                  <label className="block animate-[formFieldIn_600ms_ease-out_both]">
-                    <span className="text-[10px] font-semibold tracking-[0.2em] text-white/55">
-                      PARENT / GUARDIAN NAME *
-                    </span>
+                <div className="mt-7 grid gap-x-5 gap-y-6 sm:grid-cols-2">
+                  <label className="block">
+                    <span className={labelClassName}>Parent / guardian name *</span>
                     <input
                       type="text"
                       autoComplete="name"
@@ -306,9 +309,7 @@ export default function RegisterPage() {
                       aria-invalid={Boolean(errors.parentName)}
                       aria-describedby={errors.parentName ? "parent-name-error" : undefined}
                       placeholder="Enter your name"
-                      className={`mt-3 ${inputClassName} ${
-                        errors.parentName ? "border-red-300/70" : ""
-                      }`}
+                      className={`${inputClassName} ${errors.parentName ? "border-red-300/60" : ""}`}
                     />
                     {errors.parentName && (
                       <span id="parent-name-error" className="mt-2 block text-xs text-red-200">
@@ -317,10 +318,8 @@ export default function RegisterPage() {
                     )}
                   </label>
 
-                  <label className="block animate-[formFieldIn_600ms_ease-out_80ms_both]">
-                    <span className="text-[10px] font-semibold tracking-[0.2em] text-white/55">
-                      STUDENT NAME *
-                    </span>
+                  <label className="block">
+                    <span className={labelClassName}>Student name *</span>
                     <input
                       type="text"
                       autoComplete="name"
@@ -329,9 +328,7 @@ export default function RegisterPage() {
                       aria-invalid={Boolean(errors.studentName)}
                       aria-describedby={errors.studentName ? "student-name-error" : undefined}
                       placeholder="Enter student's name"
-                      className={`mt-3 ${inputClassName} ${
-                        errors.studentName ? "border-red-300/70" : ""
-                      }`}
+                      className={`${inputClassName} ${errors.studentName ? "border-red-300/60" : ""}`}
                     />
                     {errors.studentName && (
                       <span id="student-name-error" className="mt-2 block text-xs text-red-200">
@@ -340,10 +337,8 @@ export default function RegisterPage() {
                     )}
                   </label>
 
-                  <label className="block animate-[formFieldIn_600ms_ease-out_160ms_both]">
-                    <span className="text-[10px] font-semibold tracking-[0.2em] text-white/55">
-                      STUDENT AGE *
-                    </span>
+                  <label className="block">
+                    <span className={labelClassName}>Student age *</span>
                     <input
                       type="number"
                       inputMode="numeric"
@@ -354,9 +349,7 @@ export default function RegisterPage() {
                       aria-invalid={Boolean(errors.age)}
                       aria-describedby={errors.age ? "age-error" : undefined}
                       placeholder="Age"
-                      className={`mt-3 ${inputClassName} ${
-                        errors.age ? "border-red-300/70" : ""
-                      }`}
+                      className={`${inputClassName} ${errors.age ? "border-red-300/60" : ""}`}
                     />
                     {errors.age && (
                       <span id="age-error" className="mt-2 block text-xs text-red-200">
@@ -365,18 +358,14 @@ export default function RegisterPage() {
                     )}
                   </label>
 
-                  <label className="block animate-[formFieldIn_600ms_ease-out_240ms_both]">
-                    <span className="text-[10px] font-semibold tracking-[0.2em] text-white/55">
-                      PREFERRED TRACK *
-                    </span>
+                  <label className="block">
+                    <span className={labelClassName}>Preferred track *</span>
                     <select
                       value={form.track}
                       onChange={(event) => updateField("track", event.target.value)}
                       aria-invalid={Boolean(errors.track)}
                       aria-describedby={errors.track ? "track-error" : undefined}
-                      className={`mt-3 appearance-none ${inputClassName} ${
-                        errors.track ? "border-red-300/70" : ""
-                      }`}
+                      className={`${inputClassName} ${errors.track ? "border-red-300/60" : ""}`}
                     >
                       <option value="">Select a track</option>
                       <option value="beginner-mun">Beginner MUN</option>
@@ -392,10 +381,8 @@ export default function RegisterPage() {
                     )}
                   </label>
 
-                  <label className="block animate-[formFieldIn_600ms_ease-out_320ms_both]">
-                    <span className="text-[10px] font-semibold tracking-[0.2em] text-white/55">
-                      EMAIL *
-                    </span>
+                  <label className="block">
+                    <span className={labelClassName}>Email *</span>
                     <input
                       type="email"
                       autoComplete="email"
@@ -404,9 +391,7 @@ export default function RegisterPage() {
                       aria-invalid={Boolean(errors.email)}
                       aria-describedby={errors.email ? "email-error" : undefined}
                       placeholder="you@example.com"
-                      className={`mt-3 ${inputClassName} ${
-                        errors.email ? "border-red-300/70" : ""
-                      }`}
+                      className={`${inputClassName} ${errors.email ? "border-red-300/60" : ""}`}
                     />
                     {errors.email && (
                       <span id="email-error" className="mt-2 block text-xs text-red-200">
@@ -415,10 +400,8 @@ export default function RegisterPage() {
                     )}
                   </label>
 
-                  <label className="block animate-[formFieldIn_600ms_ease-out_400ms_both]">
-                    <span className="text-[10px] font-semibold tracking-[0.2em] text-white/55">
-                      PHONE / WHATSAPP *
-                    </span>
+                  <label className="block">
+                    <span className={labelClassName}>Phone / WhatsApp *</span>
                     <input
                       type="tel"
                       inputMode="tel"
@@ -428,9 +411,7 @@ export default function RegisterPage() {
                       aria-invalid={Boolean(errors.phone)}
                       aria-describedby={errors.phone ? "phone-error" : undefined}
                       placeholder="+91 XXXXX XXXXX"
-                      className={`mt-3 ${inputClassName} ${
-                        errors.phone ? "border-red-300/70" : ""
-                      }`}
+                      className={`${inputClassName} ${errors.phone ? "border-red-300/60" : ""}`}
                     />
                     {errors.phone && (
                       <span id="phone-error" className="mt-2 block text-xs text-red-200">
@@ -439,18 +420,14 @@ export default function RegisterPage() {
                     )}
                   </label>
 
-                  <label className="block animate-[formFieldIn_600ms_ease-out_480ms_both]">
-                    <span className="text-[10px] font-semibold tracking-[0.2em] text-white/55">
-                      PRIOR MUN EXPERIENCE *
-                    </span>
+                  <label className="block">
+                    <span className={labelClassName}>Prior MUN experience *</span>
                     <select
                       value={form.experience}
                       onChange={(event) => updateField("experience", event.target.value)}
                       aria-invalid={Boolean(errors.experience)}
                       aria-describedby={errors.experience ? "experience-error" : undefined}
-                      className={`mt-3 appearance-none ${inputClassName} ${
-                        errors.experience ? "border-red-300/70" : ""
-                      }`}
+                      className={`${inputClassName} ${errors.experience ? "border-red-300/60" : ""}`}
                     >
                       <option value="">Select experience</option>
                       <option value="none">None — this will be my first</option>
@@ -465,14 +442,12 @@ export default function RegisterPage() {
                     )}
                   </label>
 
-                  <label className="block animate-[formFieldIn_600ms_ease-out_560ms_both]">
-                    <span className="text-[10px] font-semibold tracking-[0.2em] text-white/55">
-                      HOW DID YOU HEAR ABOUT US?
-                    </span>
+                  <label className="block">
+                    <span className={labelClassName}>How did you hear about us?</span>
                     <select
                       value={form.referral}
                       onChange={(event) => updateField("referral", event.target.value)}
-                      className={`mt-3 appearance-none ${inputClassName}`}
+                      className={inputClassName}
                     >
                       <option value="">Select an option</option>
                       <option value="instagram">Instagram</option>
@@ -484,106 +459,40 @@ export default function RegisterPage() {
                     </select>
                   </label>
 
-                  <label className="block animate-[formFieldIn_600ms_ease-out_640ms_both] sm:col-span-2">
-                    <span className="text-[10px] font-semibold tracking-[0.2em] text-white/55">
-                      ANYTHING WE SHOULD KNOW?
-                    </span>
+                  <label className="block sm:col-span-2">
+                    <span className={labelClassName}>Anything we should know?</span>
                     <textarea
-                      rows={5}
+                      rows={4}
                       value={form.additionalInfo}
                       onChange={(event) => updateField("additionalInfo", event.target.value)}
                       placeholder="Prior MUN experience, preferred session times, questions..."
-                      className={`mt-3 resize-y ${inputClassName}`}
+                      className={`${inputClassName} h-auto resize-y py-3`}
                     />
                   </label>
                 </div>
 
-                <div className="mt-8 flex flex-col gap-4 border-t border-white/10 pt-6 sm:mt-10 sm:flex-row sm:items-center sm:justify-between sm:pt-8">
-                  <p aria-live="polite" className="text-sm leading-6 text-white/35">
+                <div className="mt-8 flex flex-col gap-4 border-t border-white/[0.08] pt-6 sm:flex-row sm:items-center sm:justify-between">
+                  <p aria-live="polite" className="max-w-sm text-[12.4px] leading-6 text-[#91a2b8]">
                     {submitError ||
-                      "We&apos;ll use these details only to guide your Vidwan journey."}
+                      "We'll use these details only to guide your Vidwan journey."}
                   </p>
 
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="group inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-3 rounded-full bg-white px-7 py-3.5 text-xs font-bold uppercase tracking-[0.16em] text-[#071321] transition-all duration-500 hover:scale-105 hover:bg-[#2387ff] hover:text-white hover:shadow-[0_0_30px_rgba(35,135,255,0.25)] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:scale-100 sm:w-auto"
+                    className="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-[5px] bg-[#f4f7fc] px-6 text-[13px] font-medium text-[#07111f] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                   >
                     {isSubmitting ? "Submitting…" : "Start my journey"}
-                    {!isSubmitting && (
-                      <span className="transition-transform duration-300 group-hover:translate-x-1">
-                        →
-                      </span>
-                    )}
+                    {!isSubmitting && <span aria-hidden="true">→</span>}
                   </button>
                 </div>
-              </div>
-            </form>
-          )}
-        </section>
+              </form>
+            )}
+          </section>
+        </div>
       </div>
 
-      <style>{`
-        @keyframes registrationRise {
-          from {
-            opacity: 0;
-            transform: translateY(22px);
-          }
-
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        @keyframes formFieldIn {
-          from {
-            opacity: 0;
-            transform: translateY(12px);
-          }
-
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        @keyframes checkIn {
-          from {
-            opacity: 0;
-            transform: scale(0.7);
-          }
-
-          to {
-            opacity: 1;
-            transform: scale(1);
-          }
-        }
-
-        @keyframes successRing {
-          0%,
-          100% {
-            opacity: 0.35;
-            transform: translate(-50%, -50%) scale(0.9);
-          }
-
-          50% {
-            opacity: 0.8;
-            transform: translate(-50%, -50%) scale(1.08);
-          }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          *,
-          *::before,
-          *::after {
-            animation-duration: 0.01ms !important;
-            animation-iteration-count: 1 !important;
-            scroll-behavior: auto !important;
-            transition-duration: 0.01ms !important;
-          }
-        }
-      `}</style>
+      <PointerEffects />
     </main>
   );
 }

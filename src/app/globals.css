@@ -1,8 +1,12 @@
 @import "tailwindcss";
 
 :root {
-  --background: #07111e;
-  --foreground: #f2f6fc;
+  --background: #07111f;
+  --foreground: #f4f7fc;
+  --surface: #10233a;
+  --accent: #477bfa;
+  --muted: #91a2b8;
+  --line: rgba(255, 255, 255, 0.08);
   color-scheme: dark;
 }
 
@@ -11,13 +15,6 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
@@ -50,8 +47,8 @@ p {
   margin-top: 0.5rem;
   width: 100%;
   border: 1px solid rgb(255 255 255 / 0.1);
-  border-radius: 0.75rem;
-  background: #071321;
+  border-radius: 0.375rem;
+  background: #0b192b;
   padding: 0.875rem 1rem;
   color: white;
   outline: none;
@@ -59,7 +56,7 @@ p {
 }
 
 .field-input:focus {
-  border-color: rgb(35 135 255 / 0.6);
+  border-color: rgb(71 123 250 / 0.7);
 }
 
 a:focus-visible,
@@ -67,13 +64,25 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid #78b8ff;
-  outline-offset: 4px;
+  outline: 1.5px solid #8aa9ff;
+  outline-offset: 3px;
 }
 
 ::selection {
-  background: rgba(35, 135, 255, 0.45);
+  background: rgba(71, 123, 250, 0.4);
   color: #ffffff;
+}
+
+/* Custom pointer layer: the native cursor steps aside only while the pointer
+   effects are active (fine pointer, motion allowed). Fields keep theirs. */
+html.vidwan-cursor * {
+  cursor: none !important;
+}
+
+html.vidwan-cursor input,
+html.vidwan-cursor textarea,
+html.vidwan-cursor select {
+  cursor: auto !important;
 }
 
 html {
