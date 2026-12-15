@@ -1,21 +1,184 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import AppShell from "@/components/app/AppShell";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { Badge, EmptyState, InlineAlert, LoadingCard, PageHeader, StatCard } from "@/components/ui/ui";
+import { Icon } from "@/lib/ui";
+import { formatDate, formatTime, isSafeUrl, todayISO } from "@/lib/format";
+import { fetchClasses, type ClassInfo } from "@/lib/data";
+import type { Meeting } from "@/lib/types";
 
-type Meeting = { id: string; title: string; description: string; date: string; start_time: string; end_time: string | null; meeting_type: string; location: string; meeting_link: string | null; status: string };
-const dateLabel = (date: string) => new Intl.DateTimeFormat("en-IN", { weekday: "long", month: "long", day: "numeric" }).format(new Date(`${date}T12:00:00`));
-const timeLabel = (time: string) => new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit" }).format(new Date(`1970-01-01T${time}`));
+type MeetingWithHost = Meeting & { teacher_name?: string | null };
 
-export default function StudentMeetingsPage() {
-  const [meetings, setMeetings] = useState<Meeting[]>([]);
-  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
-  const load = useCallback(async () => { const supabase = getSupabaseClient(); const { data: session } = await supabase.auth.getSession(); if (!session.session) { window.location.replace("/student/login"); return; } const { data, error } = await supabase.from("meetings").select("*").order("date", { ascending: true }).order("start_time", { ascending: true }); if (error) throw error; setMeetings(data ?? []); setState("ready"); }, []);
-  useEffect(() => { void Promise.resolve().then(load).catch(() => setState("error")); }, [load]);
-  if (state === "loading") return <StudentPageShell><p className="text-white/45">Loading schedule...</p></StudentPageShell>;
-  if (state === "error") return <StudentPageShell><p className="text-red-200">We couldn&apos;t load the schedule.</p></StudentPageShell>;
-  return <StudentPageShell><p className="text-[10px] uppercase tracking-[0.42em] text-[#78b8ff]">Your schedule</p><h1 className="mt-3 text-4xl font-bold tracking-[-0.06em] sm:text-6xl">Meetings</h1><p className="mt-5 max-w-xl text-sm leading-6 text-white/45">Know what is happening next, where it is, and how to show up ready.</p><div className="mt-10 grid gap-4">{meetings.map((meeting) => <article key={meeting.id} className={`rounded-[2rem] border p-6 ${meeting.status === "CANCELLED" ? "border-red-300/20 bg-red-300/[0.04]" : "border-white/10 bg-white/[0.035]"}`}><div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div><p className="text-[9px] uppercase tracking-[0.22em] text-[#78b8ff]">{meeting.meeting_type} · {meeting.status}</p><h2 className="mt-3 text-2xl font-bold tracking-[-0.04em]">{meeting.title}</h2></div><p className="text-sm text-white/55 sm:text-right">{dateLabel(meeting.date)}<br />{timeLabel(meeting.start_time)}{meeting.end_time ? ` – ${timeLabel(meeting.end_time)}` : ""}</p></div><p className="mt-5 max-w-2xl text-sm leading-7 text-white/55">{meeting.description}</p>{meeting.location && <p className="mt-4 text-xs text-white/40">{meeting.location}</p>}{meeting.meeting_link && meeting.status !== "CANCELLED" && <a href={meeting.meeting_link} target="_blank" rel="noreferrer" className="mt-5 inline-flex min-h-11 items-center rounded-full bg-white px-5 py-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#071321] hover:bg-[#2387ff] hover:text-white">Join meeting →</a>}</article>)}{meetings.length === 0 && <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-8 text-white/45">Nothing scheduled yet.</div>}</div></StudentPageShell>;
+function meetingStart(meeting: Meeting) {
+  return new Date(`${meeting.date}T${meeting.start_time || "00:00"}:00`);
 }
 
-function StudentPageShell({ children }: { children: React.ReactNode }) { return <main className="min-h-[100dvh] overflow-x-hidden bg-[#071321] px-4 py-5 text-white sm:px-8 sm:py-8"><div className="relative mx-auto w-full max-w-5xl"><nav aria-label="Student page navigation" className="flex items-center justify-between"><Link href="/student/dashboard" className="inline-flex min-h-11 items-center rounded-full border border-white/10 px-3 text-[10px] uppercase tracking-[0.14em] text-white/55 hover:border-[#2387ff]/40 hover:text-white sm:text-xs">← Dashboard</Link><Link href="/" aria-label="Vidwan home" className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm font-black tracking-[0.18em]">VIDWAN<span className="text-[#2387ff]">.</span></Link></nav><div className="mt-12">{children}</div></div></main>; }
+export default function StudentMeetingsPage() {
+  const [meetings, setMeetings] = useState<MeetingWithHost[]>([]);
+  const [classes, setClasses] = useState<ClassInfo[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
+
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      const supabase = getSupabaseClient();
+      const [meetingResult, classList] = await Promise.all([
+        supabase.from("meetings").select("*").order("date", { ascending: true }).order("start_time", { ascending: true }),
+        fetchClasses(supabase),
+      ]);
+      if (meetingResult.error) throw meetingResult.error;
+      const baseMeetings = (meetingResult.data ?? []) as Meeting[];
+      const teacherIds = Array.from(new Set(baseMeetings.map((item) => item.created_by).filter(Boolean)));
+      let names = new Map<string, string>();
+      if (teacherIds.length > 0) {
+        const { data: teacherData } = await supabase.from("teacher_profiles").select("user_id, name").in("user_id", teacherIds);
+        names = new Map(((teacherData ?? []) as Array<{ user_id: string; name: string }>).map((row) => [row.user_id, row.name]));
+      }
+      setMeetings(baseMeetings.map((item) => ({ ...item, teacher_name: names.get(item.created_by) ?? null })));
+      setClasses(classList);
+    } catch {
+      setError("Your online classes could not be loaded. Please try again in a moment.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void Promise.resolve().then(load);
+  }, [load]);
+
+  const classMap = useMemo(() => new Map(classes.map((item) => [item.id, item])), [classes]);
+
+  const now = Date.now();
+  const upcoming = useMemo(
+    () =>
+      meetings
+        .filter((item) => item.status === "UPCOMING" && meetingStart(item).getTime() + (item.duration_minutes || 60) * 60000 >= now)
+        .sort((a, b) => meetingStart(a).getTime() - meetingStart(b).getTime()),
+    [meetings, now]
+  );
+  const past = useMemo(
+    () =>
+      meetings
+        .filter((item) => item.status !== "UPCOMING" || meetingStart(item).getTime() + (item.duration_minutes || 60) * 60000 < now)
+        .sort((a, b) => meetingStart(b).getTime() - meetingStart(a).getTime()),
+    [meetings, now]
+  );
+  const list = tab === "upcoming" ? upcoming : past;
+  const todayCount = upcoming.filter((item) => item.date === todayISO()).length;
+
+  return (
+    <AppShell role="student">
+      <div className="space-y-6">
+        <PageHeader
+          eyebrow="Online classes"
+          title="Meetings"
+          description="Join live Google Meet sessions with your teachers. Links are added by your teacher and update automatically."
+        />
+
+        {error && <InlineAlert tone="error">{error}</InlineAlert>}
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <StatCard label="Upcoming meetings" value={upcoming.length} icon="video" tone="accent" />
+          <StatCard label="Today" value={todayCount} icon="calendar" tone={todayCount > 0 ? "success" : "default"} />
+          <StatCard label="Past meetings" value={past.length} icon="clock" />
+        </div>
+
+        <div className="flex items-center gap-1 rounded-xl border border-[var(--app-line)] bg-white/[0.02] p-1 sm:w-fit">
+          {(["upcoming", "past"] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => setTab(option)}
+              className={`flex-1 rounded-lg px-4 py-1.5 text-xs font-medium capitalize transition sm:flex-none ${
+                tab === option ? "bg-white/[0.09] text-white" : "text-[var(--app-muted)] hover:text-white"
+              }`}
+            >
+              {option} ({option === "upcoming" ? upcoming.length : past.length})
+            </button>
+          ))}
+        </div>
+
+        {loading ? (
+          <div className="grid gap-4 md:grid-cols-2">{[0, 1].map((item) => <LoadingCard key={item} lines={3} />)}</div>
+        ) : list.length === 0 ? (
+          <EmptyState
+            icon="video"
+            title={tab === "upcoming" ? "No upcoming online classes" : "No past meetings yet"}
+            text={tab === "upcoming" ? "When a teacher schedules a Google Meet for your class, it will appear here with a join button." : "Completed and cancelled meetings will be listed here."}
+          />
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {list.map((meeting) => {
+              const start = meetingStart(meeting);
+              const joinable = meeting.status === "UPCOMING" && start.getTime() + (meeting.duration_minutes || 60) * 60000 >= now;
+              const live = joinable && start.getTime() <= now;
+              const klass = meeting.class_id ? classMap.get(meeting.class_id) : null;
+              return (
+                <article key={meeting.id} className="app-card app-card-hover flex flex-col p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge tone={meeting.status === "CANCELLED" ? "danger" : meeting.status === "COMPLETED" ? "neutral" : live ? "success" : "info"}>
+                          {meeting.status === "CANCELLED" ? "Cancelled" : meeting.status === "COMPLETED" ? "Completed" : live ? "Live now" : "Upcoming"}
+                        </Badge>
+                        <Badge>{meeting.meeting_type}</Badge>
+                        {klass && <Badge>{klass.name}{klass.section ? ` · ${klass.section}` : ""}</Badge>}
+                      </div>
+                      <h3 className="mt-2.5 text-base font-semibold tracking-[-0.02em] text-[var(--app-text)] sm:text-lg">{meeting.title}</h3>
+                    </div>
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#7aa7ff]/10 text-[#9dc0ff]">
+                      <Icon name="video" size={18} />
+                    </span>
+                  </div>
+
+                  {meeting.description && <p className="mt-2 text-sm leading-6 text-[var(--app-muted)]">{meeting.description}</p>}
+
+                  <div className="mt-4 space-y-1.5 text-xs text-[var(--app-muted)]">
+                    <p className="flex items-center gap-2">
+                      <Icon name="calendar" size={14} className="text-[var(--app-faint)]" />
+                      {formatDate(meeting.date)} · {formatTime(meeting.start_time)}
+                      {meeting.end_time ? ` – ${formatTime(meeting.end_time)}` : ` · ${meeting.duration_minutes} min`}
+                    </p>
+                    <p className="flex items-center gap-2">
+                      <Icon name="user" size={14} className="text-[var(--app-faint)]" />
+                      {meeting.teacher_name || "Your teacher"}
+                    </p>
+                    {meeting.location && (
+                      <p className="flex items-center gap-2">
+                        <Icon name="map" size={14} className="text-[var(--app-faint)]" />
+                        {meeting.location}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--app-line)] pt-4">
+                    {joinable && meeting.meeting_link && isSafeUrl(meeting.meeting_link) ? (
+                      <a href={meeting.meeting_link} target="_blank" rel="noreferrer" className="btn btn-primary btn-sm">
+                        <Icon name="video" size={14} /> Join meeting
+                      </a>
+                    ) : meeting.status === "UPCOMING" && joinable ? (
+                      <span className="text-xs text-[var(--app-faint)]">Join link will be added by your teacher.</span>
+                    ) : meeting.meeting_link && isSafeUrl(meeting.meeting_link) && meeting.status === "UPCOMING" ? (
+                      <a href={meeting.meeting_link} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
+                        <Icon name="external" size={14} /> Open link
+                      </a>
+                    ) : null}
+                    {meeting.status === "UPCOMING" && joinable && (
+                      <span className="text-[11px] text-[var(--app-faint)]">You will get a notification before it starts.</span>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </AppShell>
+  );
+}

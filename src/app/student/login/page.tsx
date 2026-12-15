@@ -129,7 +129,7 @@ export default function StudentLoginPage() {
 
       const { data: profile, error: profileError } = await supabase
         .from("student_profiles")
-        .select("user_id")
+        .select("user_id, status")
         .eq("user_id", userId)
         .maybeSingle();
 
@@ -141,6 +141,12 @@ export default function StudentLoginPage() {
       if (!profile) {
         await supabase.auth.signOut();
         setError("This account doesn't have student access. Please contact your Vidwan teacher.");
+        return;
+      }
+
+      if (profile.status !== "ACTIVE") {
+        await supabase.auth.signOut();
+        setError("Your Vidwan student account is inactive. Please contact your teacher.");
         return;
       }
 

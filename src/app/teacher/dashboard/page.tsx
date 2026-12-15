@@ -1,432 +1,417 @@
 "use client";
 
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { useCallback, useEffect, useState } from "react";
 
+import AppShell, { useAppSession } from "@/components/app/AppShell";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import {
+  Badge,
+  EmptyState,
+  InlineAlert,
+  LoadingCard,
+  PageHeader,
+  StatCard,
+} from "@/components/ui/ui";
+import { BarChart, ProgressBar } from "@/components/ui/Charts";
+import { Icon } from "@/lib/ui";
+import { formatDate, formatDateTime, formatTime, formatTimeAgo, isSafeUrl, todayISO } from "@/lib/format";
+import { fetchClasses, type ClassInfo } from "@/lib/data";
+import type { Announcement, Assignment, Meeting, Submission } from "@/lib/types";
 
-type Registration = {
-  id: string;
-  created_at: string;
-  parent_name: string;
-  student_name: string;
-  student_age: number;
-  preferred_track: string;
-  email: string;
-  phone: string;
-  prior_mun_experience: string;
-  heard_from: string | null;
-  additional_info: string | null;
-  is_read: boolean;
-  read_at: string | null;
-  read_by: string | null;
-};
-
-type TeacherProfile = { name: string; is_teacher: boolean; status: string };
-type Tab = "inbox" | "archive";
-
-const trackOptions = [
-  ["", "All tracks"],
-  ["beginner-mun", "Beginner MUN"],
-  ["intermediate-mun", "Intermediate MUN"],
-  ["advanced-mun", "Advanced MUN"],
-  ["mun-debate", "MUN + Debate"],
-  ["unsure", "I'm not sure yet"],
-];
-
-const experienceOptions = [
-  ["", "All experience"],
-  ["none", "None"],
-  ["one-to-two", "1–2 conferences"],
-  ["three-to-five", "3–5 conferences"],
-  ["five-plus", "5+ conferences"],
-];
-
-const trackLabel = (value: string) =>
-  trackOptions.find(([option]) => option === value)?.[1] ?? value;
-
-const experienceLabel = (value: string) =>
-  experienceOptions.find(([option]) => option === value)?.[1] ?? value;
-
-const referralLabel = (value: string | null) => {
-  if (!value) return "Not provided";
-
-  return (
-    {
-      instagram: "Instagram",
-      friend: "Friend",
-      school: "School",
-      whatsapp: "WhatsApp",
-      google: "Google",
-      other: "Other",
-    }[value] ?? value
-  );
-};
-
-const formatDate = (value: string) =>
-  new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(value));
+type UpcomingMeeting = Meeting;
 
 export default function TeacherDashboardPage() {
-  const [profile, setProfile] = useState<TeacherProfile | null>(null);
-  const [registrations, setRegistrations] = useState<Registration[]>([]);
-  const [selected, setSelected] = useState<Registration | null>(null);
-  const [tab, setTab] = useState<Tab>("inbox");
-  const [search, setSearch] = useState("");
-  const [track, setTrack] = useState("");
-  const [experience, setExperience] = useState("");
-  const [page, setPage] = useState(0);
-  const [matchingCount, setMatchingCount] = useState(0);
-  const [totalCount, setTotalCount] = useState(0);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [archivedCount, setArchivedCount] = useState(0);
-  const [beginnerCount, setBeginnerCount] = useState(0);
-  const [status, setStatus] = useState<"loading" | "ready" | "denied" | "error">("loading");
+  const { name } = useAppSession();
+  const [classes, setClasses] = useState<ClassInfo[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [attendanceStats, setAttendanceStats] = useState({ present: 0, late: 0, absent: 0 });
+  const [rosterCount, setRosterCount] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [toast, setToast] = useState<{ registration: Registration; timeoutId: number } | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<Registration | null>(null);
-  const [actionId, setActionId] = useState("");
 
-  const refreshData = useCallback(async () => {
-    const supabase = getSupabaseClient();
-    const searchTerm = search.trim().replace(/[(),]/g, "");
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      const supabase = getSupabaseClient();
+      const classList = await fetchClasses(supabase);
+      setClasses(classList);
+      const classIds = classList.map((item) => item.id);
 
-    let query = supabase
-      .from("registrations")
-      .select("*", { count: "exact" })
-      .eq("is_read", tab === "archive")
-      .order("created_at", { ascending: false })
-      .range(page * 50, page * 50 + 49);
-
-    if (searchTerm) {
-      query = query.or(
-        `student_name.ilike.%${searchTerm}%,parent_name.ilike.%${searchTerm}%,email.ilike.%${searchTerm}%,phone.ilike.%${searchTerm}%`
-      );
-    }
-
-    if (track) query = query.eq("preferred_track", track);
-    if (experience) query = query.eq("prior_mun_experience", experience);
-
-    const [listResult, totalResult, unreadResult, archivedResult, beginnerResult] =
-      await Promise.all([
-        query,
-        supabase.from("registrations").select("id", { count: "exact", head: true }),
-        supabase.from("registrations").select("id", { count: "exact", head: true }).eq("is_read", false),
-        supabase.from("registrations").select("id", { count: "exact", head: true }).eq("is_read", true),
-        supabase.from("registrations").select("id", { count: "exact", head: true }).eq("preferred_track", "beginner-mun"),
+      const [meetingResult, announcementResult] = await Promise.all([
+        supabase.from("meetings").select("*").order("date", { ascending: true }).order("start_time", { ascending: true }),
+        supabase.from("announcements").select("*").order("created_at", { ascending: false }).limit(5),
       ]);
+      setMeetings((meetingResult.data ?? []) as Meeting[]);
+      setAnnouncements((announcementResult.data ?? []) as Announcement[]);
 
-    if (listResult.error || totalResult.error || unreadResult.error || archivedResult.error || beginnerResult.error) {
-      throw new Error("We couldn't load registration responses. Please try again.");
+      if (classIds.length === 0) {
+        setAssignments([]);
+        setSubmissions([]);
+        setAttendanceStats({ present: 0, late: 0, absent: 0 });
+        setRosterCount(0);
+        return;
+      }
+
+      const [assignmentResult, rosterResult, attendanceResult] = await Promise.all([
+        supabase.from("assignments").select("*").in("class_id", classIds).order("created_at", { ascending: false }),
+        supabase.from("class_students").select("student_id").in("class_id", classIds),
+        supabase.from("attendance").select("status").in("class_id", classIds).limit(5000),
+      ]);
+      if (assignmentResult.error) throw assignmentResult.error;
+      const assignmentList = (assignmentResult.data ?? []) as Assignment[];
+      setAssignments(assignmentList);
+      setRosterCount(new Set(((rosterResult.data ?? []) as Array<{ student_id: string }>).map((row) => row.student_id)).size);
+      const attRows = (attendanceResult.data ?? []) as Array<{ status: string }>;
+      setAttendanceStats({
+        present: attRows.filter((row) => row.status === "PRESENT").length,
+        late: attRows.filter((row) => row.status === "LATE").length,
+        absent: attRows.filter((row) => row.status === "ABSENT").length,
+      });
+
+      if (assignmentList.length > 0) {
+        const { data: subData, error: subError } = await supabase
+          .from("submissions")
+          .select("id, assignment_id, student_id, status, marks, submitted_at, updated_at, graded_at, feedback, file_name, file_path, file_size, content, answers, graded_by")
+          .in("assignment_id", assignmentList.map((item) => item.id))
+          .order("submitted_at", { ascending: false });
+        if (subError) throw subError;
+        setSubmissions((subData ?? []) as Submission[]);
+      } else {
+        setSubmissions([]);
+      }
+    } catch {
+      setError("Your dashboard could not be loaded. Make sure the database upgrade (supabase/2026_platform_upgrade.sql) has been applied.");
+    } finally {
+      setLoading(false);
     }
-
-    setRegistrations((listResult.data ?? []) as Registration[]);
-    setMatchingCount(listResult.count ?? 0);
-    setTotalCount(totalResult.count ?? 0);
-    setUnreadCount(unreadResult.count ?? 0);
-    setArchivedCount(archivedResult.count ?? 0);
-    setBeginnerCount(beginnerResult.count ?? 0);
-    setStatus("ready");
-  }, [experience, page, search, tab, track]);
-
-  useEffect(() => {
-    let active = true;
-    const supabase = getSupabaseClient();
-
-    const loadAuthorization = async () => {
-      const { data: sessionData } = await supabase.auth.getSession();
-
-      if (!sessionData.session) {
-        window.location.replace("/teacher/login");
-        return;
-      }
-
-      const { data: profileData, error: profileError } = await supabase
-        .from("teacher_profiles")
-        .select("name, is_teacher, status")
-        .eq("user_id", sessionData.session.user.id)
-        .maybeSingle();
-
-      if (!active) return;
-
-      if (profileError) {
-        setError("We couldn't verify teacher authorization.");
-        setStatus("error");
-        return;
-      }
-
-      if (!profileData?.is_teacher || profileData.status !== "ACTIVE") {
-        setStatus("denied");
-        return;
-      }
-
-      setProfile(profileData);
-    };
-
-    void loadAuthorization();
-    return () => {
-      active = false;
-    };
   }, []);
 
   useEffect(() => {
-    if (!profile?.is_teacher) return;
+    void Promise.resolve().then(load);
+  }, [load]);
 
-    let active = true;
+  const classMap = useMemo(() => new Map(classes.map((item) => [item.id, item])), [classes]);
+  const assignmentMap = useMemo(() => new Map(assignments.map((item) => [item.id, item])), [assignments]);
 
-    void Promise.resolve().then(() => refreshData()).catch((loadError: Error) => {
-      if (active) {
-        setError(loadError.message);
-        setStatus("error");
-      }
+  const pendingEvaluation = useMemo(
+    () => submissions.filter((item) => item.status === "SUBMITTED"),
+    [submissions]
+  );
+  const gradedSubmissions = useMemo(
+    () => submissions.filter((item) => item.marks !== null && item.status !== "SUBMITTED"),
+    [submissions]
+  );
+
+  const upcomingMeetings = useMemo(() => {
+    const today = todayISO();
+    return meetings
+      .filter((item) => item.status === "UPCOMING" && item.date >= today)
+      .sort((a, b) => `${a.date}T${a.start_time}`.localeCompare(`${b.date}T${b.start_time}`));
+  }, [meetings]);
+
+  const upcomingDeadlines = useMemo(
+    () =>
+      assignments
+        .filter((item) => item.status === "PUBLISHED" && item.due_at && new Date(item.due_at).getTime() > Date.now())
+        .sort((a, b) => new Date(a.due_at as string).getTime() - new Date(b.due_at as string).getTime())
+        .slice(0, 4),
+    [assignments]
+  );
+
+  const recentSubmissions = useMemo(() => submissions.slice(0, 5), [submissions]);
+
+  const submittedCount = submissions.length;
+  const expectedTotal = useMemo(
+    () =>
+      assignments.reduce((sum, assignment) => {
+        if (assignment.status !== "PUBLISHED") return sum;
+        const klass = classes.find((item) => item.id === assignment.class_id);
+        return sum + (klass?.student_count ?? 0);
+      }, 0),
+    [assignments, classes]
+  );
+
+  const completionPct = expectedTotal > 0 ? Math.min(100, Math.round((submittedCount / expectedTotal) * 100)) : 0;
+  const totalAttendance = attendanceStats.present + attendanceStats.late + attendanceStats.absent;
+  const attendancePct = totalAttendance > 0 ? Math.round(((attendanceStats.present + attendanceStats.late) / totalAttendance) * 100) : null;
+
+  const classCompletionChart = useMemo(
+    () =>
+      classes.slice(0, 8).map((klass) => {
+        const classAssignments = assignments.filter((item) => item.class_id === klass.id && item.status === "PUBLISHED");
+        const classAssignmentIds = new Set(classAssignments.map((item) => item.id));
+        const expected = classAssignments.length * (klass.student_count ?? 0);
+        const received = submissions.filter((item) => classAssignmentIds.has(item.assignment_id)).length;
+        return {
+          label: klass.name.length > 9 ? `${klass.name.slice(0, 8)}…` : klass.name,
+          value: expected > 0 ? Math.min(100, Math.round((received / expected) * 100)) : 0,
+        };
+      }),
+    [classes, assignments, submissions]
+  );
+
+  const gradedByClass = useMemo(() => {
+    const totals = new Map<string, { sum: number; count: number }>();
+    gradedSubmissions.forEach((submission) => {
+      const assignment = assignmentMap.get(submission.assignment_id);
+      if (!assignment || !assignment.max_marks || submission.marks === null) return;
+      const pct = (Number(submission.marks) / Number(assignment.max_marks)) * 100;
+      const current = totals.get(assignment.class_id) ?? { sum: 0, count: 0 };
+      current.sum += pct;
+      current.count += 1;
+      totals.set(assignment.class_id, current);
     });
+    return totals;
+  }, [gradedSubmissions, assignmentMap]);
 
-    return () => {
-      active = false;
-    };
-  }, [profile, refreshData]);
-
-  const resetListing = () => {
-    setPage(0);
-    setSelected(null);
-  };
-
-  const updateRegistration = async (registration: Registration, isRead: boolean) => {
-    setActionId(registration.id);
-    setError("");
-    const { data: sessionData } = await getSupabaseClient().auth.getSession();
-    const userId = sessionData.session?.user.id;
-
-    if (!userId) {
-      window.location.replace("/teacher/login");
-      return;
-    }
-
-    const readAt = isRead ? new Date().toISOString() : null;
-    const { error: updateError } = await getSupabaseClient()
-      .from("registrations")
-      .update({ is_read: isRead, read_at: readAt, read_by: isRead ? userId : null })
-      .eq("id", registration.id);
-
-    setActionId("");
-
-    if (updateError) {
-      setError("We couldn't update this registration. Please try again.");
-      return;
-    }
-
-    setSelected(null);
-    await refreshData();
-
-    if (isRead) {
-      const timeoutId = window.setTimeout(() => setToast(null), 7000);
-      setToast({ registration: { ...registration, is_read: true, read_at: readAt, read_by: userId }, timeoutId });
-    }
-  };
-
-  const undoToast = async () => {
-    if (!toast) return;
-    window.clearTimeout(toast.timeoutId);
-    const registration = toast.registration;
-    setToast(null);
-    await updateRegistration(registration, false);
-  };
-
-  const deleteRegistration = async () => {
-    if (!pendingDelete) return;
-
-    setActionId(pendingDelete.id);
-    const { error: deleteError } = await getSupabaseClient()
-      .from("registrations")
-      .delete()
-      .eq("id", pendingDelete.id)
-      .eq("is_read", true);
-    setActionId("");
-
-    if (deleteError) {
-      setError("We couldn't delete this registration. Please try again.");
-      return;
-    }
-
-    setPendingDelete(null);
-    setSelected(null);
-    await refreshData();
-  };
-
-  const logOut = async () => {
-    await getSupabaseClient().auth.signOut();
-    window.location.replace("/teacher/login");
-  };
-
-  if (status === "loading" && !profile) {
-    return <DashboardShell><LoadingState /></DashboardShell>;
-  }
-
-  if (status === "denied") {
-    return <DashboardShell><EmptyState title="ACCESS DENIED" message="This dashboard is restricted to authorized Vidwan teachers and staff." action="BACK TO VIDWAN" /></DashboardShell>;
-  }
-
-  if (status === "error") {
-    return <DashboardShell><EmptyState title="WE COULDN'T LOAD THIS" message={error} action="TRY AGAIN" onAction={() => window.location.reload()} /></DashboardShell>;
-  }
+  const greetingName = (name ?? "").trim().split(/\s+/)[0] || "Teacher";
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
   return (
-    <DashboardShell>
-      <header className="flex flex-col gap-5 border-b border-white/10 pb-6 sm:flex-row sm:items-end sm:justify-between sm:gap-6 sm:pb-8">
-        <div>
-          <p className="text-[10px] uppercase tracking-[0.42em] text-[#78b8ff]">Teacher dashboard</p>
-          <h1 className="mt-3 text-3xl font-bold tracking-[-0.06em] sm:text-6xl">Welcome</h1>
-        </div>
-        <button onClick={logOut} className="min-h-11 self-start rounded-full border border-white/15 px-5 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-white/65 transition hover:border-[#2387ff]/50 hover:text-white">Log out</button>
-      </header>
+    <AppShell role="teacher">
+      <div className="space-y-6">
+        <PageHeader
+          eyebrow={formatDate(new Date().toISOString())}
+          title={`${greeting}, ${greetingName}`}
+          description="Your teaching workspace — classes, submissions to evaluate and upcoming online sessions."
+          actions={
+            <>
+              <Link href="/teacher/assignments" className="btn btn-secondary">
+                <Icon name="clipboard" size={15} /> New assignment
+              </Link>
+              <Link href="/teacher/meetings" className="btn btn-primary">
+                <Icon name="video" size={15} /> Create Google Meet
+              </Link>
+            </>
+          }
+        />
 
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 lg:grid-cols-4">
-        <Stat label="Total registrations" value={totalCount} />
-        <Stat label="Unread" value={unreadCount} />
-        <Stat label="Archived" value={archivedCount} />
-        <Stat label="Beginner" value={beginnerCount} />
-      </div>
+        {error && <InlineAlert tone="error">{error}</InlineAlert>}
 
-      <section className="mt-8 rounded-[2rem] border border-white/10 bg-[#0a1b2e]/80 p-4 shadow-[0_0_80px_rgba(35,135,255,0.06)] sm:mt-10 sm:p-7">
-        <div className="flex flex-col gap-5 border-b border-white/10 pb-7 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-[10px] uppercase tracking-[0.4em] text-[#78b8ff]">Registrations</p>
-            <div className="mt-4 flex gap-1.5 sm:gap-2">
-              <TabButton active={tab === "inbox"} onClick={() => { setTab("inbox"); resetListing(); }}>Inbox <span>{unreadCount}</span></TabButton>
-              <TabButton active={tab === "archive"} onClick={() => { setTab("archive"); resetListing(); }}>Archive <span>{archivedCount}</span></TabButton>
-            </div>
+        {loading ? (
+          <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((item) => <LoadingCard key={item} lines={1} />)}</div>
+            <div className="grid gap-4 lg:grid-cols-2"><LoadingCard lines={5} /><LoadingCard lines={5} /></div>
           </div>
-          <p className="text-xs text-white/35">{tab === "inbox" ? "New responses awaiting review" : "Read responses kept safely"}</p>
-        </div>
-
-        <div className="mt-6 grid gap-3 sm:mt-7 lg:flex">
-          <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} placeholder="Search registrations..." className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[#071321]/80 px-4 py-3 text-sm text-white outline-none focus:border-[#2387ff]/60" />
-          <select value={track} onChange={(event) => { setTrack(event.target.value); setPage(0); }} className="w-full rounded-xl border border-white/10 bg-[#071321]/80 px-4 py-3 text-sm text-white outline-none focus:border-[#2387ff]/60 lg:w-auto">{trackOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-          <select value={experience} onChange={(event) => { setExperience(event.target.value); setPage(0); }} className="w-full rounded-xl border border-white/10 bg-[#071321]/80 px-4 py-3 text-sm text-white outline-none focus:border-[#2387ff]/60 lg:w-auto">{experienceOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-        </div>
-
-        {registrations.length === 0 ? (
-          <div className="py-20 text-center"><p className="text-2xl font-semibold tracking-[-0.04em]">{tab === "inbox" ? "INBOX IS CLEAR" : "NO ARCHIVED REGISTRATIONS"}</p><p className="mt-3 text-sm text-white/40">{tab === "inbox" ? "New student responses will appear here." : "Registrations marked as read will stay here until restored or deleted."}</p></div>
         ) : (
           <>
-            <div className="mt-7 hidden overflow-x-auto lg:block">
-              <table className="w-full min-w-[1120px] text-left text-sm"><thead className="border-b border-white/10 text-[9px] uppercase tracking-[0.22em] text-white/35"><tr><th className="px-3 py-4">Date</th><th className="px-3 py-4">Student</th><th className="px-3 py-4">Parent / Guardian</th><th className="px-3 py-4">Age</th><th className="px-3 py-4">Track</th><th className="px-3 py-4">Contact</th><th className="px-3 py-4">Experience</th><th className="px-3 py-4">Action</th></tr></thead><tbody>{registrations.map((registration) => <RegistrationRow key={registration.id} registration={registration} tab={tab} onView={() => setSelected(registration)} onStatusChange={() => void updateRegistration(registration, tab === "inbox")} onDelete={() => setPendingDelete(registration)} busy={actionId === registration.id} />)}</tbody></table>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <StatCard
+                label="Classes managed"
+                value={classes.filter((item) => !item.is_archived).length}
+                hint={`${classes.length} total · ${rosterCount} student${rosterCount === 1 ? "" : "s"}`}
+                icon="cap"
+                tone="accent"
+              />
+              <StatCard
+                label="Pending evaluation"
+                value={pendingEvaluation.length}
+                hint={`${gradedSubmissions.length} graded so far`}
+                icon="award"
+                tone={pendingEvaluation.length > 0 ? "warning" : "success"}
+              />
+              <StatCard
+                label="Upcoming online classes"
+                value={upcomingMeetings.length}
+                hint={upcomingMeetings[0] ? `Next: ${formatDate(upcomingMeetings[0].date)} at ${formatTime(upcomingMeetings[0].start_time)}` : "No sessions scheduled"}
+                icon="video"
+              />
+              <StatCard
+                label="Attendance"
+                value={attendancePct !== null ? `${attendancePct}%` : "—"}
+                hint={totalAttendance > 0 ? `${attendanceStats.present} present · ${attendanceStats.late} late · ${attendanceStats.absent} absent` : "No attendance marked yet"}
+                icon="checkSquare"
+                tone={(attendancePct ?? 100) >= 75 ? "success" : "warning"}
+              />
             </div>
-            <div className="mt-7 grid gap-3 lg:hidden">{registrations.map((registration) => <RegistrationCard key={registration.id} registration={registration} tab={tab} onView={() => setSelected(registration)} onStatusChange={() => void updateRegistration(registration, tab === "inbox")} onDelete={() => setPendingDelete(registration)} busy={actionId === registration.id} />)}</div>
-            <div className="mt-7 flex flex-col gap-3 border-t border-white/10 pt-5 text-xs text-white/40 sm:flex-row sm:items-center sm:justify-between"><span>Showing {page * 50 + 1}–{Math.min(page * 50 + registrations.length, matchingCount)} of {matchingCount}</span><div className="flex gap-2"><button disabled={page === 0} onClick={() => setPage((current) => current - 1)} className="min-h-10 rounded-full border border-white/15 px-4 py-2 uppercase tracking-[0.15em] transition hover:border-[#2387ff]/50 disabled:cursor-not-allowed disabled:opacity-30">Previous</button><button disabled={(page + 1) * 50 >= matchingCount} onClick={() => setPage((current) => current + 1)} className="min-h-10 rounded-full border border-white/15 px-4 py-2 uppercase tracking-[0.15em] transition hover:border-[#2387ff]/50 disabled:cursor-not-allowed disabled:opacity-30">Next</button></div></div>
+
+            {classes.length === 0 ? (
+              <EmptyState
+                icon="cap"
+                title="Create your first class"
+                text="Classes are the home for your students, materials, assignments, attendance and Google Meet sessions."
+                action={<Link href="/teacher/classes" className="btn btn-primary"><Icon name="plus" size={15} /> Create a class</Link>}
+              />
+            ) : (
+              <>
+                <div className="grid gap-5 xl:grid-cols-[1.1fr_0.9fr]">
+                  <section className="app-card p-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <h2 className="app-section-title">Upcoming online classes</h2>
+                        <p className="mt-1 text-xs text-[var(--app-muted)]">Google Meet sessions your students can see.</p>
+                      </div>
+                      <Link href="/teacher/meetings" className="text-xs text-[#9dc0ff] hover:text-white">Manage</Link>
+                    </div>
+                    {upcomingMeetings.length === 0 ? (
+                      <p className="mt-4 rounded-xl border border-dashed border-[var(--app-line)] p-5 text-center text-xs text-[var(--app-faint)]">
+                        No upcoming sessions. Create a Google Meet from the Meetings page.
+                      </p>
+                    ) : (
+                      <div className="mt-4 space-y-2.5">
+                        {upcomingMeetings.slice(0, 4).map((meeting: UpcomingMeeting) => (
+                          <div key={meeting.id} className="flex flex-col gap-2 rounded-xl border border-[var(--app-line)] bg-white/[0.02] p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <p className="truncate text-sm font-medium text-[var(--app-text)]">{meeting.title}</p>
+                                {meeting.meeting_link && <Badge tone="info">Google Meet</Badge>}
+                              </div>
+                              <p className="mt-1 text-xs text-[var(--app-muted)]">
+                                {formatDate(meeting.date)} · {formatTime(meeting.start_time)}
+                                {meeting.class_id && classMap.get(meeting.class_id) ? ` · ${classMap.get(meeting.class_id)?.name}` : " · All students"}
+                              </p>
+                            </div>
+                            {meeting.meeting_link && isSafeUrl(meeting.meeting_link) && (
+                              <a href={meeting.meeting_link} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm shrink-0">Open Meet</a>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+
+                  <section className="app-card p-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <h2 className="app-section-title">Recent submissions</h2>
+                        <p className="mt-1 text-xs text-[var(--app-muted)]">Latest work handed in by your students.</p>
+                      </div>
+                      <Link href="/teacher/assignments" className="text-xs text-[#9dc0ff] hover:text-white">Evaluate</Link>
+                    </div>
+                    {recentSubmissions.length === 0 ? (
+                      <p className="mt-4 rounded-xl border border-dashed border-[var(--app-line)] p-5 text-center text-xs text-[var(--app-faint)]">
+                        No submissions yet. Create an assignment to start collecting work.
+                      </p>
+                    ) : (
+                      <div className="mt-4 space-y-2.5">
+                        {recentSubmissions.map((submission) => {
+                          const assignment = assignmentMap.get(submission.assignment_id);
+                          return (
+                            <Link
+                              key={submission.id}
+                              href={`/teacher/assignments/${submission.assignment_id}`}
+                              className="flex items-center justify-between gap-3 rounded-xl border border-[var(--app-line)] bg-white/[0.02] p-3.5 transition hover:border-[var(--app-line-strong)]"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <Badge tone={submission.status === "SUBMITTED" ? "warning" : submission.status === "GRADED" ? "success" : "info"}>
+                                    {submission.status === "SUBMITTED" ? "Needs grading" : submission.status === "GRADED" ? "Graded" : "Returned"}
+                                  </Badge>
+                                </div>
+                                <p className="mt-1.5 truncate text-sm font-medium text-[var(--app-text)]">{assignment?.title ?? "Assignment"}</p>
+                                <p className="mt-0.5 text-xs text-[var(--app-muted)]">
+                                  {assignment ? classMap.get(assignment.class_id)?.name ?? "Class" : ""} · {formatTimeAgo(submission.submitted_at)}
+                                </p>
+                              </div>
+                              <Icon name="chevronRight" size={16} className="shrink-0 text-[var(--app-faint)]" />
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                </div>
+
+                <div className="grid gap-5 xl:grid-cols-3">
+                  <section className="app-card p-5">
+                    <h2 className="app-section-title">Assignment completion</h2>
+                    <p className="mt-1 text-xs text-[var(--app-muted)]">
+                      Submissions received as a share of expected work ({completionPct}% overall).
+                    </p>
+                    <div className="mt-4">
+                      <BarChart data={classCompletionChart} formatValue={(value) => `${value}%`} height={150} />
+                    </div>
+                  </section>
+
+                  <section className="app-card p-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <h2 className="app-section-title">Upcoming deadlines</h2>
+                    </div>
+                    {upcomingDeadlines.length === 0 ? (
+                      <p className="mt-4 rounded-xl border border-dashed border-[var(--app-line)] p-5 text-center text-xs text-[var(--app-faint)]">
+                        No upcoming deadlines.
+                      </p>
+                    ) : (
+                      <div className="mt-4 space-y-2.5">
+                        {upcomingDeadlines.map((assignment) => (
+                          <Link
+                            key={assignment.id}
+                            href={`/teacher/assignments/${assignment.id}`}
+                            className="block rounded-xl border border-[var(--app-line)] bg-white/[0.02] p-3.5 transition hover:border-[var(--app-line-strong)]"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="truncate text-sm font-medium text-[var(--app-text)]">{assignment.title}</p>
+                              <Badge tone={assignment.type === "QUIZ" ? "warning" : assignment.type === "TEST" ? "danger" : "info"}>{assignment.type}</Badge>
+                            </div>
+                            <p className="mt-1 text-xs text-[var(--app-muted)]">
+                              {classMap.get(assignment.class_id)?.name ?? "Class"} · Due {formatDateTime(assignment.due_at)}
+                            </p>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+
+                  <section className="app-card p-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <h2 className="app-section-title">Class performance</h2>
+                      <Link href="/teacher/performance" className="text-xs text-[#9dc0ff] hover:text-white">Insights</Link>
+                    </div>
+                    {classes.length === 0 ? null : (
+                      <div className="mt-4 space-y-3">
+                        {classes.slice(0, 5).map((klass) => {
+                          const stat = gradedByClass.get(klass.id);
+                          const avg = stat && stat.count > 0 ? stat.sum / stat.count : null;
+                          return (
+                            <div key={klass.id}>
+                              <div className="flex items-center justify-between gap-2 text-xs">
+                                <span className="truncate text-[var(--app-muted)]">{klass.name}{klass.section ? ` · ${klass.section}` : ""}</span>
+                                <span className="font-medium text-[var(--app-text)]">{avg !== null ? `${Math.round(avg)}%` : "No grades"}</span>
+                              </div>
+                              <ProgressBar value={avg ?? 0} className="mt-1.5" tone={(avg ?? 0) >= 70 ? "success" : (avg ?? 0) >= 40 ? "accent" : "warning"} />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                </div>
+
+                <section className="app-card p-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <h2 className="app-section-title">Important announcements</h2>
+                    <Link href="/teacher/announcements" className="text-xs text-[#9dc0ff] hover:text-white">Manage</Link>
+                  </div>
+                  {announcements.length === 0 ? (
+                    <p className="mt-4 rounded-xl border border-dashed border-[var(--app-line)] p-5 text-center text-xs text-[var(--app-faint)]">
+                      No announcements yet. Publish one to reach a class or all students.
+                    </p>
+                  ) : (
+                    <div className="mt-4 grid gap-3 md:grid-cols-2">
+                      {announcements.map((item) => (
+                        <article key={item.id} className="rounded-xl border border-[var(--app-line)] bg-white/[0.02] p-4">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="text-sm font-medium text-[var(--app-text)]">{item.title}</p>
+                            <Badge tone={item.is_published ? "success" : "neutral"}>{item.is_published ? "Published" : "Draft"}</Badge>
+                            {item.class_id && classMap.get(item.class_id) && <Badge>{classMap.get(item.class_id)?.name}</Badge>}
+                          </div>
+                          <p className="mt-1.5 line-clamp-2 whitespace-pre-wrap text-xs leading-5 text-[var(--app-muted)]">{item.message}</p>
+                          <p className="mt-2 text-[11px] text-[var(--app-faint)]">{formatTimeAgo(item.created_at)}</p>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </>
+            )}
           </>
         )}
-      </section>
-
-      {selected && <RegistrationModal registration={selected} tab={tab} onClose={() => setSelected(null)} onStatusChange={() => void updateRegistration(selected, tab === "inbox")} busy={actionId === selected.id} />}
-      {pendingDelete && <DeleteModal onCancel={() => setPendingDelete(null)} onConfirm={() => void deleteRegistration()} busy={actionId === pendingDelete.id} />}
-      {toast && <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 right-4 z-40 flex items-center justify-between gap-3 rounded-2xl border border-[#2387ff]/35 bg-[#0a1b2e]/95 px-4 py-3 text-sm text-white shadow-[0_15px_50px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:rounded-full sm:px-5"><span>Registration marked as read.</span><button onClick={() => void undoToast()} className="min-h-10 shrink-0 font-bold uppercase tracking-[0.16em] text-[#78b8ff] transition hover:text-white">Undo</button></div>}
-    </DashboardShell>
-  );
-}
-
-function DashboardShell({ children }: { children: React.ReactNode }) {
-  return (
-    <main className="min-h-[100dvh] overflow-x-hidden bg-[#071321] px-4 py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-white sm:min-h-screen sm:px-8 sm:py-8">
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(700px_circle_at_80%_15%,rgba(35,135,255,0.14),transparent_55%)]" />
-
-      <div className="relative mx-auto w-full max-w-7xl">
-
-        {/* Top bar */}
-        <nav aria-label="Teacher workspace navigation" className="flex flex-col gap-5 border-b border-white/10 pb-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-
-          <Link
-            href="/"
-            aria-label="Vidwan home"
-            className="inline-flex min-h-11 min-w-11 items-center"
-          >
-            <Image
-              src="/images/vidwan-logo.png"
-              alt="Vidwan"
-              width={128}
-              height={128}
-              className="h-10 w-10 object-contain"
-            />
-          </Link>
-
-          {/* Teacher navigation */}
-          <div role="group" aria-label="Teacher workspace links" className="flex w-full flex-nowrap items-center gap-2 overflow-x-auto overflow-y-hidden pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0">
-            <Link
-              href="/teacher/dashboard"
-              className="min-h-11 shrink-0 rounded-full bg-[#2387ff]/15 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#8bc3ff] transition hover:bg-[#2387ff]/25"
-            >
-              Dashboard
-            </Link>
-
-            <Link
-              href="/teacher/students"
-              className="min-h-11 shrink-0 rounded-full border border-white/10 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/55 transition hover:border-[#2387ff]/40 hover:bg-[#2387ff]/10 hover:text-white"
-            >
-              Students
-            </Link>
-
-            <Link
-              href="/teacher/meetings"
-              className="min-h-11 shrink-0 rounded-full border border-white/10 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/55 transition hover:border-[#2387ff]/40 hover:bg-[#2387ff]/10 hover:text-white"
-            >
-              Meetings
-            </Link>
-
-            <Link
-              href="/teacher/announcements"
-              className="min-h-11 shrink-0 rounded-full border border-white/10 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/55 transition hover:border-[#2387ff]/40 hover:bg-[#2387ff]/10 hover:text-white"
-            >
-              Announcements
-            </Link>
-          </div>
-
-          <span className="hidden text-right text-[9px] uppercase tracking-[0.2em] text-white/35 sm:block sm:text-[10px] sm:tracking-[0.28em]">
-            Internal workspace
-          </span>
-        </nav>
-
-        <div className="mt-8 sm:mt-12">
-          {children}
-        </div>
       </div>
-    </main>
+    </AppShell>
   );
-}
-
-function LoadingState() {
-  return <div className="animate-pulse rounded-3xl border border-white/10 bg-white/[0.04] p-10 text-white/40">Loading teacher workspace...</div>;
-}
-
-function Stat({ label, value }: { label: string; value: number }) {
-  return <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5"><p className="text-[9px] uppercase tracking-[0.24em] text-white/35">{label}</p><p className="mt-4 text-4xl font-bold tracking-[-0.06em] text-[#8bc3ff]">{value}</p></div>;
-}
-
-function TabButton({ active, children, onClick }: { active: boolean; children: React.ReactNode; onClick: () => void }) {
-  return <button onClick={onClick} className={`min-h-11 rounded-full px-4 py-2 text-[10px] font-bold uppercase tracking-[0.16em] transition ${active ? "bg-[#2387ff]/20 text-[#8bc3ff]" : "text-white/40 hover:bg-white/[0.05] hover:text-white"}`}>{children}</button>;
-}
-
-function RegistrationRow({ registration, tab, onView, onStatusChange, onDelete, busy }: { registration: Registration; tab: Tab; onView: () => void; onStatusChange: () => void; onDelete: () => void; busy: boolean }) {
-  return <tr className={`border-b border-white/[0.06] text-white/65 transition hover:bg-[#2387ff]/[0.08] ${tab === "archive" ? "opacity-75" : ""}`}><td className="px-3 py-4 text-xs text-white/40">{formatDate(registration.created_at)}</td><td className="px-3 py-4 font-semibold text-white"><button onClick={onView} className="text-left hover:text-[#8bc3ff]">{tab === "inbox" && <span className="mr-2 text-[#2387ff]">●</span>}{registration.student_name}</button></td><td className="px-3 py-4">{registration.parent_name}</td><td className="px-3 py-4">{registration.student_age}</td><td className="px-3 py-4">{trackLabel(registration.preferred_track)}</td><td className="px-3 py-4"><div>{registration.email}</div><div className="mt-1 text-xs text-white/35">{registration.phone}</div></td><td className="px-3 py-4">{experienceLabel(registration.prior_mun_experience)}</td><td className="px-3 py-4"><div className="flex flex-wrap gap-2"><button onClick={onView} className="rounded-full border border-white/15 px-3 py-2 text-[9px] uppercase tracking-[0.14em] text-white/60 hover:border-[#2387ff]/50 hover:text-white">View</button>{tab === "inbox" ? <button disabled={busy} onClick={onStatusChange} className="rounded-full bg-[#2387ff]/15 px-3 py-2 text-[9px] font-bold uppercase tracking-[0.12em] text-[#8bc3ff] hover:bg-[#2387ff]/25 disabled:opacity-50">{busy ? "Saving..." : "Mark as read ✓"}</button> : <><button disabled={busy} onClick={onStatusChange} className="rounded-full border border-[#2387ff]/35 px-3 py-2 text-[9px] font-bold uppercase tracking-[0.12em] text-[#8bc3ff] hover:bg-[#2387ff]/15 disabled:opacity-50">{busy ? "Saving..." : "Restore to inbox"}</button><button disabled={busy} onClick={onDelete} className="rounded-full border border-red-300/25 px-3 py-2 text-[9px] uppercase tracking-[0.12em] text-red-200/70 hover:border-red-300/50 hover:text-red-100 disabled:opacity-50">Delete permanently</button></>}</div></td></tr>;
-}
-
-function RegistrationCard({ registration, tab, onView, onStatusChange, onDelete, busy }: { registration: Registration; tab: Tab; onView: () => void; onStatusChange: () => void; onDelete: () => void; busy: boolean }) {
-  return <article className={`rounded-2xl border border-white/10 bg-white/[0.035] p-5 ${tab === "archive" ? "opacity-75" : ""}`}><div className="flex items-start justify-between gap-4"><button onClick={onView} className="text-left"><p className="font-semibold text-white">{tab === "inbox" && <span className="mr-2 text-[#2387ff]">●</span>}{registration.student_name}</p><p className="mt-1 text-xs text-white/40">{formatDate(registration.created_at)}</p></button><span className="text-xs text-[#78b8ff]">{registration.student_age} yrs</span></div><div className="mt-5 grid gap-2 text-sm text-white/55"><p>{trackLabel(registration.preferred_track)}</p><p>{registration.email}</p><p>{registration.phone}</p></div><div className="mt-5 flex flex-wrap gap-2"><button onClick={onView} className="rounded-full border border-white/15 px-3 py-2 text-[9px] uppercase tracking-[0.14em] text-white/60">View</button>{tab === "inbox" ? <button disabled={busy} onClick={onStatusChange} className="rounded-full bg-[#2387ff]/15 px-3 py-2 text-[9px] font-bold uppercase tracking-[0.12em] text-[#8bc3ff] disabled:opacity-50">{busy ? "Saving..." : "Mark as read ✓"}</button> : <><button disabled={busy} onClick={onStatusChange} className="rounded-full border border-[#2387ff]/35 px-3 py-2 text-[9px] font-bold uppercase tracking-[0.12em] text-[#8bc3ff] disabled:opacity-50">{busy ? "Saving..." : "Restore to inbox"}</button><button disabled={busy} onClick={onDelete} className="rounded-full border border-red-300/25 px-3 py-2 text-[9px] uppercase tracking-[0.12em] text-red-200/70 disabled:opacity-50">Delete permanently</button></>}</div></article>;
-}
-
-function RegistrationModal({ registration, tab, onClose, onStatusChange, busy }: { registration: Registration; tab: Tab; onClose: () => void; onStatusChange: () => void; busy: boolean }) {
-  return <div className="fixed inset-0 z-50 grid place-items-center bg-[#020810]/80 p-3 backdrop-blur-sm sm:p-5" role="presentation" onClick={onClose}><div role="dialog" aria-modal="true" aria-label="Registration details" onClick={(event) => event.stopPropagation()} className="max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl overflow-y-auto rounded-[1.5rem] border border-[#2387ff]/30 bg-[#0a1b2e] p-5 shadow-[0_30px_120px_rgba(0,0,0,0.5)] sm:max-h-[90vh] sm:rounded-[2rem] sm:p-9"><div className="flex items-start justify-between gap-4"><div><p className="text-[10px] uppercase tracking-[0.4em] text-[#78b8ff]">Registration</p><h2 className="mt-3 text-2xl font-bold tracking-[-0.05em] sm:text-3xl">{registration.student_name}</h2><p className="mt-3 text-[10px] font-bold uppercase tracking-[0.18em] text-[#8bc3ff]">{registration.is_read ? "Read / Archived" : "Unread"}</p></div><button onClick={onClose} className="min-h-10 rounded-full border border-white/15 px-4 py-2 text-[10px] uppercase tracking-[0.18em] text-white/60">Close</button></div><div className="mt-7 grid gap-4 sm:mt-8 sm:grid-cols-2 sm:gap-5">{[["Parent / Guardian", registration.parent_name], ["Age", String(registration.student_age)], ["Preferred Track", trackLabel(registration.preferred_track)], ["Email", registration.email], ["Phone / WhatsApp", registration.phone], ["Prior MUN Experience", experienceLabel(registration.prior_mun_experience)], ["How they heard about us", referralLabel(registration.heard_from)], ["Original registration date", formatDate(registration.created_at)]].map(([label, value]) => <div key={label}><p className="text-[9px] uppercase tracking-[0.2em] text-white/35">{label}</p><p className="mt-2 break-words text-sm text-white/80">{value}</p></div>)}</div><div className="mt-6 border-t border-white/10 pt-5 sm:mt-7 sm:pt-6"><p className="text-[9px] uppercase tracking-[0.2em] text-white/35">Additional information</p><p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-white/65">{registration.additional_info || "Not provided"}</p></div><div className="mt-7 flex flex-col-reverse gap-3 border-t border-white/10 pt-5 sm:mt-8 sm:flex-row sm:justify-end sm:pt-6"><button onClick={onClose} className="min-h-11 rounded-full border border-white/15 px-5 py-3 text-[10px] uppercase tracking-[0.18em] text-white/60">Close</button>{tab === "inbox" ? <button disabled={busy} onClick={onStatusChange} className="min-h-11 rounded-full bg-[#2387ff]/20 px-5 py-3 text-[10px] font-bold uppercase tracking-[0.14em] text-[#8bc3ff] disabled:opacity-50">{busy ? "Saving..." : "Mark as read ✓"}</button> : <button disabled={busy} onClick={onStatusChange} className="min-h-11 rounded-full border border-[#2387ff]/35 px-5 py-3 text-[10px] font-bold uppercase tracking-[0.14em] text-[#8bc3ff] disabled:opacity-50">{busy ? "Saving..." : "Restore to inbox"}</button>}</div></div></div>;
-}
-
-function DeleteModal({ onCancel, onConfirm, busy }: { onCancel: () => void; onConfirm: () => void; busy: boolean }) {
-  return <div className="fixed inset-0 z-[60] grid place-items-center bg-[#020810]/85 p-3 backdrop-blur-sm sm:p-5" role="presentation"><div role="alertdialog" aria-modal="true" aria-labelledby="delete-title" className="w-full max-w-md rounded-[1.5rem] border border-red-300/20 bg-[#0a1b2e] p-5 shadow-[0_30px_120px_rgba(0,0,0,0.55)] sm:rounded-[2rem] sm:p-7"><p className="text-[10px] uppercase tracking-[0.35em] text-red-200/70">Permanent action</p><h2 id="delete-title" className="mt-4 text-2xl font-bold tracking-[-0.05em] sm:text-3xl">Delete this registration permanently?</h2><p className="mt-4 text-sm leading-6 text-white/50">This cannot be undone.</p><div className="mt-7 flex flex-col-reverse gap-3 sm:mt-8 sm:flex-row sm:justify-end"><button onClick={onCancel} className="min-h-11 rounded-full border border-white/15 px-5 py-3 text-[10px] uppercase tracking-[0.18em] text-white/65">Cancel</button><button disabled={busy} onClick={onConfirm} className="min-h-11 rounded-full bg-red-200 px-5 py-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#321018] disabled:opacity-50">{busy ? "Deleting..." : "Delete permanently"}</button></div></div></div>;
-}
-
-function EmptyState({ title, message, action, onAction }: { title: string; message: string; action: string; onAction?: () => void }) {
-  return <div className="rounded-[2rem] border border-white/10 bg-[#0a1b2e]/80 px-6 py-24 text-center"><p className="text-3xl font-bold tracking-[-0.05em]">{title}</p><p className="mx-auto mt-4 max-w-md text-sm leading-6 text-white/45">{message}</p>{onAction ? <button onClick={onAction} className="mt-8 rounded-full bg-white px-6 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-[#071321]">{action}</button> : <Link href="/" className="mt-8 inline-flex rounded-full bg-white px-6 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-[#071321]">{action}</Link>}</div>;
 }

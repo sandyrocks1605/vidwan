@@ -69,7 +69,7 @@ textarea:focus-visible {
 }
 
 ::selection {
-  background: rgba(71, 123, 250, 0.4);
+  background: rgba(71 123 250, 0.4);
   color: #ffffff;
 }
 
@@ -139,6 +139,322 @@ html {
 
 @media (prefers-reduced-motion: reduce) {
   .admin-dashboard-shell .owner-stat-card:hover {
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   VIDWAN application design system
+   Deep navy surfaces, precise borders, calm accent. Used by all workspaces.
+   --------------------------------------------------------------------------- */
+:root {
+  --app-bg: #070c16;
+  --app-bg-soft: #0a1120;
+  --app-surface: #0e1628;
+  --app-surface-2: #121c31;
+  --app-surface-3: #17233b;
+  --app-line: rgba(163, 184, 214, 0.12);
+  --app-line-strong: rgba(163, 184, 214, 0.22);
+  --app-text: #eef3fb;
+  --app-muted: #93a3bc;
+  --app-faint: #64748b;
+  --app-accent: #7aa7ff;
+  --app-accent-strong: #3b82f6;
+  --app-accent-soft: rgba(96, 148, 255, 0.12);
+  --app-success: #4ade9f;
+  --app-warning: #f5c26b;
+  --app-danger: #f59090;
+  --app-radius: 14px;
+}
+
+@layer components {
+  .app-page {
+    @apply min-h-[100dvh] text-[var(--app-text)];
+    background:
+      radial-gradient(1100px circle at 88% -10%, rgba(59, 130, 246, 0.10), transparent 55%),
+      radial-gradient(800px circle at 0% 100%, rgba(74, 222, 159, 0.04), transparent 55%),
+      var(--app-bg);
+  }
+
+  .app-card {
+    border: 1px solid var(--app-line);
+    border-radius: 16px;
+    background: linear-gradient(160deg, rgba(19, 30, 51, 0.92), rgba(12, 20, 35, 0.92));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 18px 44px rgba(0, 0, 0, 0.16);
+  }
+
+  .app-card-soft {
+    border: 1px solid var(--app-line);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.025);
+  }
+
+  .app-card-hover {
+    transition: border-color 180ms ease, transform 180ms ease, background 180ms ease, box-shadow 180ms ease;
+  }
+
+  .app-card-hover:hover {
+    border-color: rgba(122, 167, 255, 0.32);
+    transform: translateY(-1px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 22px 50px rgba(0, 0, 0, 0.24);
+  }
+
+  .app-eyebrow {
+    color: var(--app-accent);
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  .app-title {
+    color: var(--app-text);
+    font-size: clamp(1.6rem, 2.4vw, 2.15rem);
+    font-weight: 620;
+    letter-spacing: -0.045em;
+    line-height: 1.08;
+  }
+
+  .app-subtitle {
+    color: var(--app-muted);
+    font-size: 0.875rem;
+    line-height: 1.65;
+  }
+
+  .app-section-title {
+    color: var(--app-text);
+    font-size: 1.02rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 38px;
+    padding: 0 0.9rem;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease, opacity 160ms ease;
+  }
+
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .btn-primary {
+    background: linear-gradient(180deg, #e9f1ff, #cfe0ff);
+    color: #0b1628;
+    box-shadow: 0 6px 18px rgba(59, 130, 246, 0.18);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: #ffffff;
+  }
+
+  .btn-secondary {
+    border-color: var(--app-line-strong);
+    background: rgba(255, 255, 255, 0.035);
+    color: var(--app-text);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background: rgba(122, 167, 255, 0.10);
+    border-color: rgba(122, 167, 255, 0.45);
+  }
+
+  .btn-ghost {
+    color: var(--app-muted);
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--app-text);
+  }
+
+  .btn-danger {
+    border-color: rgba(245, 144, 144, 0.28);
+    background: rgba(245, 144, 144, 0.08);
+    color: #ffc7c7;
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background: rgba(245, 144, 144, 0.16);
+    border-color: rgba(245, 144, 144, 0.5);
+  }
+
+  .btn-sm {
+    min-height: 32px;
+    padding: 0 0.65rem;
+    border-radius: 8px;
+    font-size: 0.74rem;
+  }
+
+  .btn-icon {
+    min-height: 36px;
+    width: 36px;
+    padding: 0;
+    border-radius: 10px;
+  }
+
+  .label {
+    display: block;
+    margin-bottom: 0.4rem;
+    color: var(--app-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  .input,
+  .select,
+  .textarea {
+    width: 100%;
+    border: 1px solid var(--app-line-strong);
+    border-radius: 10px;
+    background: rgba(5, 11, 22, 0.72);
+    padding: 0.6rem 0.75rem;
+    color: var(--app-text);
+    font-size: 0.84rem;
+    outline: none;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+    color-scheme: dark;
+  }
+
+  .input::placeholder,
+  .textarea::placeholder {
+    color: #56657d;
+  }
+
+  .input:focus,
+  .select:focus,
+  .textarea:focus {
+    border-color: rgba(122, 167, 255, 0.65);
+    box-shadow: 0 0 0 3px rgba(96, 148, 255, 0.12);
+  }
+
+  .select option {
+    background: #0e1628;
+    color: #eef3fb;
+  }
+
+  .textarea {
+    resize: vertical;
+    min-height: 88px;
+    line-height: 1.6;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    padding: 0.16rem 0.55rem;
+    font-size: 0.66rem;
+    font-weight: 650;
+    letter-spacing: 0.05em;
+    line-height: 1.4;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .badge-neutral { background: rgba(148, 163, 184, 0.10); color: #b5c2d6; border-color: rgba(148, 163, 184, 0.16); }
+  .badge-info { background: rgba(96, 148, 255, 0.12); color: #9dc0ff; border-color: rgba(96, 148, 255, 0.22); }
+  .badge-success { background: rgba(74, 222, 159, 0.10); color: #7be6b6; border-color: rgba(74, 222, 159, 0.22); }
+  .badge-warning { background: rgba(245, 194, 107, 0.10); color: #f7d190; border-color: rgba(245, 194, 107, 0.22); }
+  .badge-danger { background: rgba(245, 144, 144, 0.10); color: #ffadad; border-color: rgba(245, 144, 144, 0.22); }
+
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--app-line);
+    border-radius: 14px;
+    background: rgba(10, 17, 32, 0.55);
+  }
+
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+    text-align: left;
+  }
+
+  .data-table thead th {
+    padding: 0.75rem 0.9rem;
+    border-bottom: 1px solid var(--app-line);
+    color: var(--app-faint);
+    font-size: 0.66rem;
+    font-weight: 650;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .data-table tbody td {
+    padding: 0.8rem 0.9rem;
+    border-bottom: 1px solid rgba(163, 184, 214, 0.07);
+    color: #c8d4e6;
+    vertical-align: middle;
+  }
+
+  .data-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .data-table tbody tr {
+    transition: background 140ms ease;
+  }
+
+  .data-table tbody tr:hover {
+    background: rgba(122, 167, 255, 0.05);
+  }
+
+  .skeleton {
+    border-radius: 8px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.04));
+    background-size: 200% 100%;
+    animation: app-shimmer 1.4s ease-in-out infinite;
+  }
+
+  .app-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+  }
+}
+
+@keyframes app-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes app-fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.app-enter {
+  animation: app-fade-up 260ms ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-enter,
+  .skeleton {
+    animation: none;
+  }
+  .app-card-hover:hover,
+  .btn:active:not(:disabled) {
     transform: none;
   }
 }
