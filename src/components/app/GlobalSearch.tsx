@@ -23,6 +23,7 @@ export function GlobalSearch({
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const requestId = useRef(0);
 
   useEffect(() => {
     if (!open) return;
@@ -44,7 +45,8 @@ export function GlobalSearch({
 
   const runSearch = useCallback(
     async (raw: string) => {
-      const term = raw.trim().replace(/[(),%*]/g, " ").trim();
+      const term = raw.trim().replace(/[(),%*"'\\]/g, " ").replace(/\s+/g, " ").trim();
+      const myRequest = ++requestId.current;
       if (term.length < 2) {
         setResults([]);
         setSearching(false);
@@ -256,11 +258,13 @@ export function GlobalSearch({
         );
 
         await Promise.all(jobs);
+        if (myRequest !== requestId.current) return;
         setResults(found);
       } catch {
+        if (myRequest !== requestId.current) return;
         setError("Search is unavailable right now. Please try again.");
       } finally {
-        setSearching(false);
+        if (myRequest === requestId.current) setSearching(false);
       }
     },
     [role]

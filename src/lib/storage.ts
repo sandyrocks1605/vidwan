@@ -56,6 +56,10 @@ export async function downloadFile(supabase: SupabaseClient, path: string, fileN
   const link = document.createElement("a");
   link.href = url;
   link.download = fileName || path.split("/").pop() || "file";
+  link.rel = "noopener";
+  document.body.appendChild(link);
   link.click();
-  URL.revokeObjectURL(url);
+  link.remove();
+  // Keep the object URL alive briefly so Safari and Firefox finish the download.
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

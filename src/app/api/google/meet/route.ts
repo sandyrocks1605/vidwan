@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { resolveStaff } from "@/lib/auth-server";
+import { resolveStaff, type StaffSession } from "@/lib/auth-server";
 import {
   GoogleError,
   createMeetEvent,
@@ -75,9 +75,25 @@ async function getAccessibleClass(
   return data as { id: string; name: string; teacher_id: string | null } | null;
 }
 
+type AuthorizedStaff = Exclude<StaffSession, { error: NextResponse }>;
+
+async function hasMeetingPermission(staff: AuthorizedStaff) {
+  if (staff.role === "admin") return true;
+  const { data } = await staff.supabase
+    .from("teacher_profiles")
+    .select("permissions")
+    .eq("user_id", staff.user.id)
+    .maybeSingle();
+  const permissions = (data?.permissions ?? {}) as Record<string, boolean>;
+  return permissions.can_create_meetings !== false;
+}
+
 export async function POST(request: Request) {
   const staff = await resolveStaff(request);
   if (staff.error) return staff.error;
+  if (!(await hasMeetingPermission(staff))) {
+    return NextResponse.json({ error: "Managing meetings is disabled for your teacher account." }, { status: 403 });
+  }
 
   try {
     const body = (await request.json()) as MeetBody;
@@ -89,7 +105,7 @@ export async function POST(request: Request) {
 
     const { supabase } = await getSupabaseForRequest(request);
     const klass = await getAccessibleClass(supabase, input.classId);
-    if (!klass) {
+    if (!klass || (staff.role !== "admin" && klass.teacher_id !== staff.user.id)) {
       return NextResponse.json({ error: "Class not found, or you do not manage this class." }, { status: 404 });
     }
 
@@ -155,6 +171,9 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const staff = await resolveStaff(request);
   if (staff.error) return staff.error;
+  if (!(await hasMeetingPermission(staff))) {
+    return NextResponse.json({ error: "Managing meetings is disabled for your teacher account." }, { status: 403 });
+  }
 
   try {
     const body = (await request.json()) as MeetBody;
@@ -172,13 +191,15 @@ export async function PATCH(request: Request) {
     if (!existing) return NextResponse.json({ error: "Meeting not found." }, { status: 404 });
 
     const klass = await getAccessibleClass(supabase, input.classId);
-    if (!klass) {
+    if (!klass || (staff.role !== "admin" && klass.teacher_id !== staff.user.id)) {
       return NextResponse.json({ error: "Class not found, or you do not manage this class." }, { status: 404 });
     }
 
+    const existingClass = existing.class_id
+      ? await getAccessibleClass(supabase, existing.class_id)
+      : null;
     const isOwner = existing.created_by === staff.user.id;
-    const managesExistingClass =
-      existing.class_id && klass.id === existing.class_id;
+    const managesExistingClass = existingClass?.teacher_id === staff.user.id;
     if (staff.role !== "admin" && !isOwner && !managesExistingClass) {
       return NextResponse.json({ error: "You cannot edit this meeting." }, { status: 403 });
     }
@@ -234,6 +255,9 @@ export async function PATCH(request: Request) {
 export async function DELETE(request: Request) {
   const staff = await resolveStaff(request);
   if (staff.error) return staff.error;
+  if (!(await hasMeetingPermission(staff))) {
+    return NextResponse.json({ error: "Managing meetings is disabled for your teacher account." }, { status: 403 });
+  }
 
   try {
     const body = (await request.json()) as MeetBody;

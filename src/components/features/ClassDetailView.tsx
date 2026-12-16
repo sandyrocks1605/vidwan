@@ -183,17 +183,18 @@ export default function ClassDetailView() {
     setBusy("move");
     try {
       const supabase = getSupabaseClient();
-      const { error: deleteError } = await supabase
-        .from("class_students")
-        .delete()
-        .eq("id", moveTarget.classStudentId);
-      if (deleteError) throw deleteError;
+      // Add the student to the new class first so a failed insert never removes them.
       const { error: insertError } = await supabase.from("class_students").insert({
         class_id: moveClassId,
         student_id: moveTarget.student_id,
         group_name: moveTarget.group_name,
       });
-      if (insertError) throw insertError;
+      if (insertError && insertError.code !== "23505") throw insertError;
+      const { error: deleteError } = await supabase
+        .from("class_students")
+        .delete()
+        .eq("id", moveTarget.classStudentId);
+      if (deleteError) throw deleteError;
       toast.push(`${moveTarget.full_name} moved to the new class.`);
       setMoveTarget(null);
       setMoveClassId("");

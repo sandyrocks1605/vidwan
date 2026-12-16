@@ -43,7 +43,15 @@ export async function POST(request: Request) {
         .from("class_students")
         .select("student_id")
         .eq("class_id", meeting.class_id);
-      recipients = (roster ?? []).map((row) => String(row.student_id));
+      const rosterIds = (roster ?? []).map((row) => String(row.student_id));
+      if (rosterIds.length > 0) {
+        const { data: activeStudents } = await admin
+          .from("student_profiles")
+          .select("user_id")
+          .in("user_id", rosterIds)
+          .eq("status", "ACTIVE");
+        recipients = (activeStudents ?? []).map((row) => String(row.user_id));
+      }
     } else {
       const { data: students } = await admin
         .from("student_profiles")

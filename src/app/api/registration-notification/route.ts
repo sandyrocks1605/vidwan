@@ -55,50 +55,7 @@ const isValidRegistration = (
 const displayValue = (value: string | null) =>
   value?.trim() ? escapeHtml(value.trim()) : "Not provided";
 
-const getErrorDiagnostics = (value: unknown) => {
-  if (!value || typeof value !== "object") {
-    return { name: typeof value, message: String(value) };
-  }
-
-  const error = value as {
-    name?: unknown;
-    message?: unknown;
-    statusCode?: unknown;
-    status?: unknown;
-    error?: {
-      name?: unknown;
-      message?: unknown;
-    };
-  };
-
-  return {
-    name: typeof error.name === "string" ? error.name : undefined,
-    message: typeof error.message === "string" ? error.message : undefined,
-    statusCode:
-      typeof error.statusCode === "number"
-        ? error.statusCode
-        : typeof error.status === "number"
-          ? error.status
-          : undefined,
-    resendError:
-      error.error && typeof error.error === "object"
-        ? {
-            name:
-              typeof error.error.name === "string"
-                ? error.error.name
-                : undefined,
-            message:
-              typeof error.error.message === "string"
-                ? error.error.message
-                : undefined,
-          }
-        : undefined,
-  };
-};
-
 export async function POST(request: Request) {
-  console.info("Registration notification route called.");
-
   let body: unknown;
 
   try {
@@ -117,12 +74,6 @@ export async function POST(request: Request) {
   const apiKey = process.env.RESEND_API_KEY;
   const notificationEmail = process.env.RESEND_NOTIFICATION_EMAIL;
   const fromEmail = process.env.RESEND_FROM_EMAIL;
-
-  console.info("Registration notification configuration status.", {
-    hasApiKey: Boolean(apiKey),
-    hasNotificationEmail: Boolean(notificationEmail),
-    hasFromEmail: Boolean(fromEmail),
-  });
 
   if (!apiKey || !notificationEmail || !fromEmail) {
     console.error(
@@ -170,46 +121,26 @@ export async function POST(request: Request) {
     });
 
     if (error) {
-      // TEMPORARY: expose safe Resend diagnostics for production diagnosis.
-      const diagnostic = getErrorDiagnostics(error);
       console.error(
-        "Resend registration notification failed.",
-        diagnostic
+        "Resend registration notification failed:",
+        typeof error === "object" && error && "message" in error
+          ? String((error as { message?: unknown }).message ?? "unknown error")
+          : "unknown error"
       );
       return NextResponse.json(
-        {
-          error: "Unable to send registration notification.",
-          diagnostic: {
-            name: diagnostic.name,
-            message: diagnostic.message,
-            status: diagnostic.statusCode,
-            resendName: diagnostic.resendError?.name,
-            resendMessage: diagnostic.resendError?.message,
-          },
-        },
+        { error: "Unable to send registration notification." },
         { status: 502 }
       );
     }
 
     return NextResponse.json({ sent: true });
   } catch (error) {
-    // TEMPORARY: expose safe Resend diagnostics for production diagnosis.
-    const diagnostic = getErrorDiagnostics(error);
     console.error(
-      "Resend registration notification failed.",
-      diagnostic
+      "Resend registration notification failed:",
+      error instanceof Error ? error.message : "unknown error"
     );
     return NextResponse.json(
-      {
-        error: "Unable to send registration notification.",
-        diagnostic: {
-          name: diagnostic.name,
-          message: diagnostic.message,
-          status: diagnostic.statusCode,
-          resendName: diagnostic.resendError?.name,
-          resendMessage: diagnostic.resendError?.message,
-        },
-      },
+      { error: "Unable to send registration notification." },
       { status: 502 }
     );
   }

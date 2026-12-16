@@ -165,7 +165,8 @@ export default function MaterialsView() {
       return setFormError("Write the learning note content in the description.");
     }
     const needsFile = form.type !== "LINK" && form.type !== "NOTE";
-    if (needsFile && !file && !form.id) {
+    const previous = form.id ? resources.find((item) => item.id === form.id) : undefined;
+    if (needsFile && !file && !previous?.file_path) {
       return setFormError("Choose a file to upload.");
     }
     if (file) {
@@ -204,13 +205,17 @@ export default function MaterialsView() {
         payload.file_path = filePath;
         payload.file_name = fileName;
         payload.file_size = fileSize;
+      } else if (!needsFile && previous?.file_path) {
+        // Switching a file material to a link or note clears its old file.
+        payload.file_path = null;
+        payload.file_name = null;
+        payload.file_size = null;
       }
 
       if (form.id) {
         const { error: updateError } = await supabase.from("resources").update(payload).eq("id", form.id);
         if (updateError) throw updateError;
-        const previous = resources.find((item) => item.id === form.id);
-        if (uploadedPath && previous?.file_path && previous.file_path !== uploadedPath) {
+        if ((uploadedPath || !needsFile) && previous?.file_path && previous.file_path !== uploadedPath) {
           await removeFile(supabase, previous.file_path);
         }
         toast.push("Study material updated.");

@@ -1,9 +1,8 @@
 "use client";
 
-import { type CSSProperties, type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import Link from "next/link";
 
-import PointerEffects from "@/components/PointerEffects";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
 type FormValues = {
@@ -33,10 +32,11 @@ const initialValues: FormValues = {
 };
 
 const inputClassName =
-  "mt-3 h-11 w-full rounded-[5px] border border-white/10 bg-[#07111f] px-3.5 text-[14px] text-[#f4f7fc] outline-none transition placeholder:text-white/25 hover:border-white/20 focus:border-[#477bfa]";
+  "mt-2.5 h-12 w-full rounded-xl border border-[#D6D0C9] bg-white px-4 text-[15px] text-[#1E1919] outline-none transition placeholder:text-[#9A938C] hover:border-[#B8B1A9] focus:border-[#0061FF] focus:ring-4 focus:ring-[#0061FF]/10";
 
-const labelClassName =
-  "block font-mono text-[8.6px] font-normal uppercase tracking-[0.18em] text-[#91a2b8]";
+const inputErrorClassName = "border-[#C8322B] focus:border-[#C8322B] focus:ring-[#C8322B]/10";
+
+const labelClassName = "block text-[13px] font-semibold text-[#3B3632]";
 
 function validate(values: FormValues): FormErrors {
   const errors: FormErrors = {};
@@ -72,6 +72,10 @@ function validate(values: FormValues): FormErrors {
   }
 
   return errors;
+}
+
+function fieldClass(error?: string) {
+  return `${inputClassName} ${error ? inputErrorClassName : ""}`;
 }
 
 export default function RegisterPage() {
@@ -140,28 +144,24 @@ export default function RegisterPage() {
     }
 
     try {
-      console.info("Registration notification request starting.");
-      const notificationResponse = await fetch(
-        "/api/registration-notification",
-        {
-          method: "POST",
-          cache: "no-store",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            parentName: form.parentName.trim(),
-            studentName: form.studentName.trim(),
-            age: Number(form.age),
-            track: form.track,
-            email: form.email.trim(),
-            phone: form.phone.trim(),
-            experience: form.experience,
-            referral: form.referral || null,
-            additionalInfo: form.additionalInfo.trim() || null,
-          }),
-        }
-      );
+      const notificationResponse = await fetch("/api/registration-notification", {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          parentName: form.parentName.trim(),
+          studentName: form.studentName.trim(),
+          age: Number(form.age),
+          track: form.track,
+          email: form.email.trim(),
+          phone: form.phone.trim(),
+          experience: form.experience,
+          referral: form.referral || null,
+          additionalInfo: form.additionalInfo.trim() || null,
+        }),
+      });
 
       if (!notificationResponse.ok) {
         console.error("Registration notification request failed.");
@@ -175,61 +175,53 @@ export default function RegisterPage() {
   };
 
   return (
-    <main className="relative min-h-[100dvh] overflow-x-hidden bg-[#07111f] text-[#f4f7fc]">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[620px]"
-        style={{
-          background:
-            "radial-gradient(ellipse 50% 60% at 60% 0%, rgba(71,123,250,0.12), transparent 70%)",
-        }}
-      />
-
-      <div className="relative mx-auto w-full max-w-[1180px] px-6 pb-20 pt-6 sm:px-10">
-        <header className="flex h-16 items-center justify-between gap-6 border-b border-white/[0.08]">
-          <Link
-            href="/"
-            aria-label="Vidwan home"
-            className="inline-flex items-center text-[12.5px] font-medium tracking-[0.38em] text-[#f4f7fc]"
-          >
-            VIDWAN
+    <main className="min-h-[100dvh] overflow-x-hidden bg-[#F7F5F2] text-[#1E1919] [color-scheme:light]">
+      <div className="mx-auto w-full max-w-[1180px] px-5 pb-20 pt-5 sm:px-10 sm:pt-6">
+        <header className="flex h-16 items-center justify-between gap-6 border-b border-[#E2DDD7]">
+          <Link href="/" className="inline-flex items-center gap-2.5 text-[23px] font-extrabold tracking-[-0.045em] text-[#1E1919]" aria-label="Vidwan home">
+            <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-[10px] bg-[#0061FF] text-[16px] font-extrabold leading-none text-white">
+              V
+            </span>
+            Vidwan
           </Link>
 
           <Link
             href="/"
-            className="inline-flex min-h-11 items-center font-mono text-[9px] uppercase tracking-[0.2em] text-[#91a2b8] transition hover:text-white"
+            className="inline-flex min-h-11 items-center rounded-full px-4 text-[14px] font-semibold text-[#3B3632] transition hover:bg-white hover:text-[#1E1919] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0061FF]"
           >
             ← Back to Vidwan
           </Link>
         </header>
 
-        <div className="mt-14 grid gap-12 lg:mt-20 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-20">
-          <div className="public-enter lg:sticky lg:top-16 lg:self-start">
-            <p className="flex items-center gap-3 font-mono text-[9.2px] uppercase tracking-[0.22em] text-[#91a2b8]">
-              <span aria-hidden="true" className="h-px w-6 bg-[#477bfa]" />
+        <div className="mt-12 grid gap-10 lg:mt-16 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:gap-16">
+          <div className="lg:sticky lg:top-10 lg:self-start">
+            <p className="inline-flex items-center gap-2.5 text-[12px] font-bold uppercase tracking-[0.12em] text-[#0050D2]">
+              <span aria-hidden="true" className="h-0.5 w-7 rounded-full bg-[#0061FF]" />
               Registration
             </p>
 
-            <h1 className="mt-7 text-[2.9rem] font-normal leading-[0.96] tracking-[-0.048em] sm:text-[3.6rem]">
+            <h1 className="mt-6 text-[clamp(2.8rem,6vw,4rem)] font-extrabold leading-[0.96] tracking-[-0.055em]">
               Your first MUN
-              <span className="block text-white/40">starts here.</span>
+              <span className="block text-[#0061FF]">starts here.</span>
             </h1>
 
-            <p className="mt-7 max-w-[38ch] text-[14.6px] leading-[1.75] text-[#91a2b8]">
+            <p className="mt-6 max-w-[38ch] text-[17px] leading-[1.65] text-[#5A5551]">
               Tell us a little about yourself and we&apos;ll help you find the right starting point.
             </p>
 
-            <ol className="mt-10 max-w-[34ch] border-t border-white/[0.08]">
+            <ol className="mt-9 max-w-[36ch] overflow-hidden rounded-2xl border border-[#E2DDD7] bg-white">
               {[
                 ["01", "Share the essentials"],
                 ["02", "We suggest a track"],
                 ["03", "Begin your first brief"],
-              ].map(([number, label]) => (
+              ].map(([number, label], index) => (
                 <li
                   key={number}
-                  className="flex items-baseline gap-4 border-b border-white/[0.08] py-3.5 text-[13px] text-white/70"
+                  className={`flex items-center gap-4 px-5 py-4 text-[15px] font-medium text-[#3B3632] ${
+                    index < 2 ? "border-b border-[#E2DDD7]" : ""
+                  }`}
                 >
-                  <span className="font-mono text-[8.4px] tracking-[0.14em] text-[#91a2b8]/60">
+                  <span className="grid h-7 min-w-7 place-items-center rounded-full bg-[#DCE9FF] px-2 text-[11px] font-bold tracking-[0.06em] text-[#0050D2]">
                     {number}
                   </span>
                   {label}
@@ -238,43 +230,42 @@ export default function RegisterPage() {
             </ol>
           </div>
 
-          <section
-            aria-labelledby="registration-title"
-            className="public-enter"
-            style={{ "--enter-delay": "120ms" } as CSSProperties}
-          >
+          <section aria-labelledby="registration-title">
             {isSubmitted ? (
-              <div className="rounded-[4px] border border-white/[0.08] bg-[#0b192b] px-7 py-16 sm:px-12 sm:py-24">
-                <p className="flex items-center gap-3 font-mono text-[9.2px] uppercase tracking-[0.22em] text-[#91a2b8]">
-                  <span aria-hidden="true" className="h-px w-6 bg-[#477bfa]" />
+              <div className="rounded-[28px] border border-[#E2DDD7] bg-white px-7 py-14 shadow-[0_20px_60px_rgba(30,25,25,0.06)] sm:px-12 sm:py-20">
+                <span aria-hidden="true" className="grid h-14 w-14 place-items-center rounded-full bg-[#0061FF] text-2xl font-bold text-white">
+                  ✓
+                </span>
+
+                <p className="mt-7 text-[12px] font-bold uppercase tracking-[0.12em] text-[#0050D2]">
                   Registration received
                 </p>
 
-                <h2 className="mt-7 text-4xl font-normal tracking-[-0.045em] sm:text-5xl">
+                <h2 className="mt-3 text-[clamp(2.2rem,4.5vw,3.2rem)] font-extrabold leading-[1] tracking-[-0.05em]">
                   You&apos;re in.
                 </h2>
 
-                <p className="mt-6 max-w-sm text-[14.6px] leading-[1.75] text-white/75">
+                <p className="mt-5 max-w-sm text-[16px] leading-[1.65] text-[#5A5551]">
                   Your journey starts now. We&apos;ve received your details and will be in touch
                   soon.
                 </p>
 
-                <div className="mt-10 flex flex-wrap gap-3">
+                <div className="mt-9 flex flex-wrap gap-3">
                   <Link
                     href="/"
-                    className="inline-flex h-11 items-center justify-center rounded-[5px] bg-[#f4f7fc] px-5 text-[13px] font-medium text-[#07111f] transition hover:bg-white"
+                    className="inline-flex min-h-12 items-center justify-center rounded-full bg-[#0061FF] px-6 text-[15px] font-semibold text-white transition hover:bg-[#0050D2]"
                   >
                     Back to Vidwan
                   </Link>
                   <Link
                     href="/student/login"
-                    className="inline-flex h-11 items-center justify-center rounded-[5px] border border-white/15 px-5 text-[13px] text-white/80 transition hover:border-white/25 hover:text-white"
+                    className="inline-flex min-h-12 items-center justify-center rounded-full border border-[#D6D0C9] px-6 text-[15px] font-semibold text-[#1E1919] transition hover:border-[#1E1919]"
                   >
                     Student sign in
                   </Link>
                 </div>
 
-                <div className="mt-12 border-t border-white/[0.08] pt-4 font-mono text-[8.2px] uppercase tracking-[0.18em] text-[#91a2b8]/45">
+                <div className="mt-12 border-t border-[#E2DDD7] pt-5 text-[12px] font-semibold uppercase tracking-[0.12em] text-[#8A837D]">
                   Think · Speak · Lead
                 </div>
               </div>
@@ -282,27 +273,25 @@ export default function RegisterPage() {
               <form
                 noValidate
                 onSubmit={handleSubmit}
-                className="rounded-[4px] border border-white/[0.08] bg-[#0b192b] p-6 sm:p-9"
+                className="rounded-[28px] border border-[#E2DDD7] bg-white p-6 shadow-[0_20px_60px_rgba(30,25,25,0.06)] sm:p-9"
               >
-                <div className="flex flex-col gap-3 border-b border-white/[0.08] pb-6 sm:flex-row sm:items-end sm:justify-between">
+                <div className="flex flex-col gap-3 border-b border-[#E2DDD7] pb-6 sm:flex-row sm:items-end sm:justify-between">
                   <div>
-                    <p className="font-mono text-[8.6px] uppercase tracking-[0.2em] text-[#91a2b8]">
+                    <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#0050D2]">
                       About you
                     </p>
                     <h2
                       id="registration-title"
-                      className="mt-3 text-[1.45rem] font-normal leading-[1.15] tracking-[-0.03em] sm:text-[1.7rem]"
+                      className="mt-2 text-[1.6rem] font-extrabold leading-[1.12] tracking-[-0.04em] sm:text-[1.85rem]"
                     >
                       Let&apos;s find your starting point.
                     </h2>
                   </div>
 
-                  <p className="font-mono text-[8.2px] uppercase tracking-[0.16em] text-[#91a2b8]/60">
-                    * Required
-                  </p>
+                  <p className="text-[12px] font-semibold text-[#8A837D]">* Required</p>
                 </div>
 
-                <div className="mt-7 grid gap-x-5 gap-y-6 sm:grid-cols-2">
+                <div className="mt-7 grid gap-x-5 gap-y-5 sm:grid-cols-2">
                   <label className="block">
                     <span className={labelClassName}>Parent / guardian name *</span>
                     <input
@@ -313,10 +302,10 @@ export default function RegisterPage() {
                       aria-invalid={Boolean(errors.parentName)}
                       aria-describedby={errors.parentName ? "parent-name-error" : undefined}
                       placeholder="Enter your name"
-                      className={`${inputClassName} ${errors.parentName ? "border-red-300/60" : ""}`}
+                      className={fieldClass(errors.parentName)}
                     />
                     {errors.parentName && (
-                      <span id="parent-name-error" className="mt-2 block text-xs text-red-200">
+                      <span id="parent-name-error" className="mt-2 block text-[12.5px] text-[#B42318]">
                         {errors.parentName}
                       </span>
                     )}
@@ -332,10 +321,10 @@ export default function RegisterPage() {
                       aria-invalid={Boolean(errors.studentName)}
                       aria-describedby={errors.studentName ? "student-name-error" : undefined}
                       placeholder="Enter student's name"
-                      className={`${inputClassName} ${errors.studentName ? "border-red-300/60" : ""}`}
+                      className={fieldClass(errors.studentName)}
                     />
                     {errors.studentName && (
-                      <span id="student-name-error" className="mt-2 block text-xs text-red-200">
+                      <span id="student-name-error" className="mt-2 block text-[12.5px] text-[#B42318]">
                         {errors.studentName}
                       </span>
                     )}
@@ -353,10 +342,10 @@ export default function RegisterPage() {
                       aria-invalid={Boolean(errors.age)}
                       aria-describedby={errors.age ? "age-error" : undefined}
                       placeholder="Age"
-                      className={`${inputClassName} ${errors.age ? "border-red-300/60" : ""}`}
+                      className={fieldClass(errors.age)}
                     />
                     {errors.age && (
-                      <span id="age-error" className="mt-2 block text-xs text-red-200">
+                      <span id="age-error" className="mt-2 block text-[12.5px] text-[#B42318]">
                         {errors.age}
                       </span>
                     )}
@@ -369,7 +358,7 @@ export default function RegisterPage() {
                       onChange={(event) => updateField("track", event.target.value)}
                       aria-invalid={Boolean(errors.track)}
                       aria-describedby={errors.track ? "track-error" : undefined}
-                      className={`${inputClassName} ${errors.track ? "border-red-300/60" : ""}`}
+                      className={fieldClass(errors.track)}
                     >
                       <option value="">Select a track</option>
                       <option value="beginner-mun">Beginner MUN</option>
@@ -379,7 +368,7 @@ export default function RegisterPage() {
                       <option value="unsure">I&apos;m not sure yet</option>
                     </select>
                     {errors.track && (
-                      <span id="track-error" className="mt-2 block text-xs text-red-200">
+                      <span id="track-error" className="mt-2 block text-[12.5px] text-[#B42318]">
                         {errors.track}
                       </span>
                     )}
@@ -395,10 +384,10 @@ export default function RegisterPage() {
                       aria-invalid={Boolean(errors.email)}
                       aria-describedby={errors.email ? "email-error" : undefined}
                       placeholder="you@example.com"
-                      className={`${inputClassName} ${errors.email ? "border-red-300/60" : ""}`}
+                      className={fieldClass(errors.email)}
                     />
                     {errors.email && (
-                      <span id="email-error" className="mt-2 block text-xs text-red-200">
+                      <span id="email-error" className="mt-2 block text-[12.5px] text-[#B42318]">
                         {errors.email}
                       </span>
                     )}
@@ -415,10 +404,10 @@ export default function RegisterPage() {
                       aria-invalid={Boolean(errors.phone)}
                       aria-describedby={errors.phone ? "phone-error" : undefined}
                       placeholder="+91 XXXXX XXXXX"
-                      className={`${inputClassName} ${errors.phone ? "border-red-300/60" : ""}`}
+                      className={fieldClass(errors.phone)}
                     />
                     {errors.phone && (
-                      <span id="phone-error" className="mt-2 block text-xs text-red-200">
+                      <span id="phone-error" className="mt-2 block text-[12.5px] text-[#B42318]">
                         {errors.phone}
                       </span>
                     )}
@@ -431,7 +420,7 @@ export default function RegisterPage() {
                       onChange={(event) => updateField("experience", event.target.value)}
                       aria-invalid={Boolean(errors.experience)}
                       aria-describedby={errors.experience ? "experience-error" : undefined}
-                      className={`${inputClassName} ${errors.experience ? "border-red-300/60" : ""}`}
+                      className={fieldClass(errors.experience)}
                     >
                       <option value="">Select experience</option>
                       <option value="none">None — this will be my first</option>
@@ -440,7 +429,7 @@ export default function RegisterPage() {
                       <option value="five-plus">5+ conferences</option>
                     </select>
                     {errors.experience && (
-                      <span id="experience-error" className="mt-2 block text-xs text-red-200">
+                      <span id="experience-error" className="mt-2 block text-[12.5px] text-[#B42318]">
                         {errors.experience}
                       </span>
                     )}
@@ -475,16 +464,15 @@ export default function RegisterPage() {
                   </label>
                 </div>
 
-                <div className="mt-8 flex flex-col gap-4 border-t border-white/[0.08] pt-6 sm:flex-row sm:items-center sm:justify-between">
-                  <p aria-live="polite" className="max-w-sm text-[12.4px] leading-6 text-[#91a2b8]">
-                    {submitError ||
-                      "We'll use these details only to guide your Vidwan journey."}
+                <div className="mt-8 flex flex-col gap-4 border-t border-[#E2DDD7] pt-6 sm:flex-row sm:items-center sm:justify-between">
+                  <p aria-live="polite" className="max-w-sm text-[13px] leading-6 text-[#5A5551]">
+                    {submitError || "We'll use these details only to guide your Vidwan journey."}
                   </p>
 
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-[5px] bg-[#f4f7fc] px-6 text-[13px] font-medium text-[#07111f] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                    className="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-full bg-[#0061FF] px-7 text-[15px] font-semibold text-white transition hover:bg-[#0050D2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0061FF] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                   >
                     {isSubmitting ? "Submitting…" : "Start my journey"}
                     {!isSubmitting && <span aria-hidden="true">→</span>}
@@ -495,8 +483,6 @@ export default function RegisterPage() {
           </section>
         </div>
       </div>
-
-      <PointerEffects />
     </main>
   );
 }

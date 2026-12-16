@@ -64,8 +64,11 @@ function emailHtml({
 async function isAuthorized(request: Request) {
   const cronSecret = process.env.CRON_SECRET;
   const authorization = request.headers.get("Authorization") ?? "";
-  if (request.headers.get("x-vercel-cron")) return true;
   if (cronSecret && authorization === `Bearer ${cronSecret}`) return true;
+
+  // Vercel Cron sends x-vercel-cron with the vercel-cron user agent.
+  const userAgent = (request.headers.get("user-agent") ?? "").toLowerCase();
+  if (request.headers.get("x-vercel-cron") && userAgent.includes("vercel-cron")) return true;
 
   const staff = await resolveStaff(request);
   if (staff.error) return false;
@@ -88,12 +91,20 @@ async function handle(request: Request) {
     return NextResponse.json({ error: "Scheduled inbox items could not be dispatched." }, { status: 500 });
   }
 
+  // Publish scheduled materials and announcements that are now due.
+  const { data: published, error: publicationError } = await admin.rpc("dispatch_due_publications");
+  if (publicationError) {
+    console.error("Dispatch due publications failed:", publicationError.message);
+  }
+  const publishedCount = publicationError ? 0 : (published ?? 0);
+
   const apiKey = process.env.RESEND_API_KEY;
   const fromEmail = process.env.RESEND_FROM_EMAIL;
   if (!apiKey || !fromEmail) {
     return NextResponse.json({
       success: true,
       dispatched: dispatched ?? 0,
+      published: publishedCount,
       emailed: 0,
       reminders: 0,
       skipped: "email_not_configured",
@@ -212,6 +223,7 @@ async function handle(request: Request) {
   return NextResponse.json({
     success: true,
     dispatched: dispatched ?? 0,
+    published: publishedCount,
     emailed,
     reminders,
   });

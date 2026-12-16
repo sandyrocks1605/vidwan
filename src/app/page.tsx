@@ -1,19 +1,92 @@
 "use client";
 
 import Link from "next/link";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
-
-import PointerEffects from "@/components/PointerEffects";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 
 import styles from "./page.module.css";
 
-const heroLetters = ["V", "I", "D", "W", "A", "N"];
-
 const navLinks = [
+  { label: "Why Vidwan", href: "#about" },
   { label: "The practice", href: "#practice" },
   { label: "The method", href: "#method" },
   { label: "Programs", href: "#programs" },
   { label: "Questions", href: "#faq" },
+];
+
+const promises = [
+  {
+    letter: "A",
+    title: "Start where you are.",
+    text: "Beginner, intermediate and advanced tracks meet each student at their level. No prior conference experience is needed.",
+    tone: styles.toneBlue,
+  },
+  {
+    letter: "B",
+    title: "Practise out loud.",
+    text: "Every session asks students to speak, listen and respond. Skills grow through repetition, not slides alone.",
+    tone: styles.toneCoral,
+  },
+  {
+    letter: "C",
+    title: "Leave with proof.",
+    text: "Students build speeches, draft resolutions and receive clear feedback they can use in the next room.",
+    tone: styles.toneGold,
+  },
+];
+
+const chapters = [
+  {
+    number: "01",
+    tab: "The question",
+    kicker: "Start with the world",
+    title: "Every position begins with a question.",
+    description:
+      "Look past the headline. Find the people, interests and history shaping the issue before deciding what you believe.",
+    note: "The issue, in context",
+    artifact: "Delegate brief / 01",
+    artifactTitle: "Start with the issue.",
+    artifactLines: ["People affected", "Evidence to test", "Position to shape"],
+    tone: styles.toneBlue,
+  },
+  {
+    number: "02",
+    tab: "The evidence",
+    kicker: "Follow the evidence",
+    title: "Turn noise into a point of view.",
+    description:
+      "Compare sources, notice what is missing and build a position that can hold up when someone asks the next question.",
+    note: "The position, with evidence",
+    artifact: "Source notes / 02",
+    artifactTitle: "Follow the evidence.",
+    artifactLines: ["Compare sources", "Note what is absent", "Keep what holds up"],
+    tone: styles.toneSky,
+  },
+  {
+    number: "03",
+    tab: "The floor",
+    kicker: "Enter the room",
+    title: "Preparation gives your voice direction.",
+    description:
+      "The first speech is only a beginning. Listen, make your case and stay open to the idea that shifts the room.",
+    note: "The floor, your voice",
+    artifact: "Speaking notes / 03",
+    artifactTitle: "Make the point land.",
+    artifactLines: ["One clear claim", "A detail that matters", "Room for response"],
+    tone: styles.toneCoral,
+  },
+  {
+    number: "04",
+    tab: "The room",
+    kicker: "Move ideas forward",
+    title: "Good leadership leaves room for others.",
+    description:
+      "Bring different perspectives into the work and turn discussion into a way forward that more people can stand behind.",
+    note: "The room, a way forward",
+    artifact: "Working paper / 04",
+    artifactTitle: "Build the next step.",
+    artifactLines: ["Shared interests", "Language everyone owns", "A way forward"],
+    tone: styles.toneGold,
+  },
 ];
 
 const stages = [
@@ -59,71 +132,27 @@ const stages = [
   },
 ];
 
-const chapters = [
-  {
-    number: "01",
-    kicker: "START WITH THE WORLD",
-    title: "Every position begins with a question.",
-    description:
-      "Look past the headline. Find the people, interests and history shaping the issue before deciding what you believe.",
-    note: "THE ISSUE / IN CONTEXT",
-    artifact: "DELEGATE BRIEF / 01",
-    artifactTitle: "Start with the issue.",
-    artifactLines: ["People affected", "Evidence to test", "Position to shape"],
-  },
-  {
-    number: "02",
-    kicker: "FOLLOW THE EVIDENCE",
-    title: "Turn noise into a point of view.",
-    description:
-      "Compare sources, notice what is missing and build a position that can hold up when someone asks the next question.",
-    note: "THE POSITION / WITH EVIDENCE",
-    artifact: "SOURCE NOTES / 02",
-    artifactTitle: "Follow the evidence.",
-    artifactLines: ["Compare sources", "Note what is absent", "Keep what holds up"],
-  },
-  {
-    number: "03",
-    kicker: "ENTER THE ROOM",
-    title: "Preparation gives your voice direction.",
-    description:
-      "The first speech is only a beginning. Listen, make your case and stay open to the idea that shifts the room.",
-    note: "THE FLOOR / YOUR VOICE",
-    artifact: "SPEAKING NOTES / 03",
-    artifactTitle: "Make the point land.",
-    artifactLines: ["One clear claim", "A detail that matters", "Room for response"],
-  },
-  {
-    number: "04",
-    kicker: "MOVE IDEAS FORWARD",
-    title: "Good leadership leaves room for others.",
-    description:
-      "Bring different perspectives into the work and turn discussion into a way forward that more people can stand behind.",
-    note: "THE ROOM / A WAY FORWARD",
-    artifact: "WORKING PAPER / 04",
-    artifactTitle: "Build the next step.",
-    artifactLines: ["Shared interests", "Language everyone owns", "A way forward"],
-  },
-];
-
 const programs = [
   {
     number: "01",
     title: "Model United Nations",
     text: "Research global issues, represent a position and work with other delegates toward resolution.",
-    tag: "UNDERSTAND · REPRESENT · RESOLVE",
+    tag: "Understand · Represent · Resolve",
+    tone: styles.programBlue,
   },
   {
     number: "02",
     title: "Debate",
     text: "Build arguments, examine opposing ideas and make a reasoned case with confidence.",
-    tag: "LISTEN · REASON · RESPOND",
+    tag: "Listen · Reason · Respond",
+    tone: styles.programCoral,
   },
   {
     number: "03",
     title: "Leadership",
-    text: "Practice the communication, collaboration and judgment that help groups move forward.",
-    tag: "CONNECT · DECIDE · LEAD",
+    text: "Practise the communication, collaboration and judgment that help groups move forward.",
+    tag: "Connect · Decide · Lead",
+    tone: styles.programGold,
   },
 ];
 
@@ -159,770 +188,594 @@ const questions = [
   },
 ];
 
-function Arrow({ className }: { className?: string }) {
+const bandWords = ["Research", "Public speaking", "Debate", "Negotiation", "Leadership"];
+
+function Reveal({
+  children,
+  delay = 0,
+  className,
+}: {
+  children: ReactNode;
+  delay?: number;
+  className?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      void Promise.resolve().then(() => setShown(true));
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setShown(true);
+            observer.disconnect();
+          }
+        });
+      },
+      { rootMargin: "0px 0px -8% 0px", threshold: 0.08 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <svg
-      aria-hidden="true"
-      className={className}
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+    <div
+      ref={ref}
+      data-shown={shown}
+      className={`${styles.reveal} ${className ?? ""}`}
+      style={{ "--delay": `${delay}ms` } as CSSProperties}
     >
-      <path d="M2.5 8h10M8.5 4l4 4-4 4" />
-    </svg>
-  );
-}
-
-function HeroWord() {
-  const ref = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    const word = ref.current;
-    if (!word) return;
-    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    let frame = 0;
-    let nextX = 0;
-    let nextY = 0;
-
-    const apply = () => {
-      frame = 0;
-      word.style.setProperty("--tilt-x", `${(-nextY * 2.4).toFixed(2)}deg`);
-      word.style.setProperty("--tilt-y", `${(nextX * 3.2).toFixed(2)}deg`);
-    };
-
-    const onMove = (event: PointerEvent) => {
-      const bounds = word.getBoundingClientRect();
-      nextX = (event.clientX - bounds.left) / bounds.width - 0.5;
-      nextY = (event.clientY - bounds.top) / bounds.height - 0.5;
-      if (!frame) frame = window.requestAnimationFrame(apply);
-    };
-
-    const reset = () => {
-      if (frame) {
-        window.cancelAnimationFrame(frame);
-        frame = 0;
-      }
-      word.style.setProperty("--tilt-x", "0deg");
-      word.style.setProperty("--tilt-y", "0deg");
-    };
-
-    word.addEventListener("pointermove", onMove);
-    word.addEventListener("pointerleave", reset);
-
-    return () => {
-      word.removeEventListener("pointermove", onMove);
-      word.removeEventListener("pointerleave", reset);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, []);
-
-  return (
-    <h1 className={styles.heroWord} id="hero-title" aria-label="Vidwan" ref={ref}>
-      {heroLetters.map((letter, index) => (
-        <span
-          className={styles.letter}
-          aria-hidden="true"
-          key={`${letter}-${index}`}
-          style={{ "--i": index } as CSSProperties}
-        >
-          <span>{letter}</span>
-        </span>
-      ))}
-    </h1>
-  );
-}
-
-function Wordmark({ tagline = true }: { tagline?: boolean }) {
-  return (
-    <span className={styles.wordmark}>
-      <span className={styles.wordmarkName}>VIDWAN</span>
-      {tagline && (
-        <>
-          <span className={styles.wordmarkRule} aria-hidden="true" />
-          <span className={styles.wordmarkTagline}>Think · Speak · Lead</span>
-        </>
-      )}
-    </span>
-  );
-}
-
-function PracticeExperience() {
-  const [active, setActive] = useState(0);
-  const activeRef = useRef(0);
-  const runwayRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const runway = runwayRef.current;
-    if (!runway) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    let request = 0;
-
-    const update = () => {
-      request = 0;
-      const bounds = runway.getBoundingClientRect();
-      const distance = Math.max(1, runway.offsetHeight - window.innerHeight);
-      const progress = Math.min(1, Math.max(0, -bounds.top / distance));
-      const index = Math.min(chapters.length - 1, Math.floor(progress * chapters.length));
-
-      if (index !== activeRef.current) {
-        activeRef.current = index;
-        setActive(index);
-      }
-    };
-
-    const schedule = () => {
-      if (!request) request = window.requestAnimationFrame(update);
-    };
-
-    update();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-
-    return () => {
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      if (request) window.cancelAnimationFrame(request);
-    };
-  }, []);
-
-  return (
-    <section className={styles.practice} id="practice" aria-labelledby="practice-title">
-      <div className={styles.wrap}>
-        <div className={styles.practiceHead} data-reveal>
-          <div>
-            <p className={styles.sectionLabel}>
-              <b>02</b>
-              <i aria-hidden="true" />
-              Inside a delegate’s day
-            </p>
-            <h2 className={styles.sectionTitle} id="practice-title">
-              Ideas change <span>in the room.</span>
-            </h2>
-          </div>
-          <p className={styles.practiceNote}>
-            One issue. Four moments. Stay with the work as it moves from the page into the room.
-          </p>
-        </div>
-      </div>
-
-      <div className={styles.runway} ref={runwayRef}>
-        <div className={styles.stickyStage}>
-          <div className={styles.wrap}>
-            <div className={styles.stageFrame}>
-              <div className={styles.chapters}>
-                {chapters.map((chapter, index) => (
-                  <article
-                    className={styles.chapter}
-                    data-active={index === active}
-                    key={chapter.number}
-                  >
-                    <div className={styles.chapterText}>
-                      <p className={styles.chapterKicker}>
-                        <span>{chapter.number}</span>
-                        <i aria-hidden="true" />
-                        {chapter.kicker}
-                      </p>
-                      <h3>{chapter.title}</h3>
-                      <p className={styles.chapterDescription}>{chapter.description}</p>
-                      <span className={styles.chapterNote}>{chapter.note}</span>
-                    </div>
-
-                    <aside className={styles.artifact} aria-hidden="true">
-                      <div className={styles.artifactHead}>
-                        <span>{chapter.artifact}</span>
-                        <span>↗</span>
-                      </div>
-                      <p className={styles.artifactTitle}>{chapter.artifactTitle}</p>
-                      <div className={styles.artifactLines}>
-                        {chapter.artifactLines.map((line, lineIndex) => (
-                          <p key={line}>
-                            <span>0{lineIndex + 1}</span>
-                            {line}
-                            <i />
-                          </p>
-                        ))}
-                      </div>
-                      <div className={styles.artifactFoot}>
-                        <span>VIDWAN / PRACTICE</span>
-                        <span>{chapter.number}</span>
-                      </div>
-                    </aside>
-                  </article>
-                ))}
-              </div>
-
-              <div className={styles.stageMeta}>
-                <div className={styles.stageTicks} aria-hidden="true">
-                  {chapters.map((chapter, index) => (
-                    <span data-active={index <= active} key={chapter.number} />
-                  ))}
-                </div>
-                <p>
-                  <span>{chapters[active].number}</span>
-                  <i>/</i>
-                  04
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+      {children}
+    </div>
   );
 }
 
 export default function HomePage() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeChapter, setActiveChapter] = useState(0);
   const [activeStage, setActiveStage] = useState(0);
-  const siteRef = useRef<HTMLElement>(null);
-  const headerRef = useRef<HTMLElement>(null);
-  const heroRef = useRef<HTMLElement>(null);
-  const stage = stages[activeStage];
 
   useEffect(() => {
-    const root = siteRef.current;
-    if (!root) return;
-
-    const targets = root.querySelectorAll<HTMLElement>("[data-reveal]");
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    if (reduced || !("IntersectionObserver" in window)) {
-      targets.forEach((target) => target.setAttribute("data-revealed", "true"));
-      return;
-    }
-
-    root.setAttribute("data-motion-ready", "true");
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.setAttribute("data-revealed", "true");
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.08, rootMargin: "0px 0px -8% 0px" }
-    );
-
-    targets.forEach((target) => observer.observe(target));
-    return () => observer.disconnect();
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   useEffect(() => {
-    const header = headerRef.current;
-    if (!header) return;
-
-    let span = 1;
-    let settled = false;
-
-    const measure = () => {
-      span = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
     };
-
-    const update = () => {
-      const top = window.scrollY;
-      header.style.setProperty("--scroll-progress", Math.min(1, top / span).toFixed(4));
-
-      const next = top > 24;
-      if (next !== settled) {
-        settled = next;
-        setScrolled(next);
-      }
-    };
-
-    const onResize = () => {
-      measure();
-      update();
-    };
-
-    measure();
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", onResize);
-
+    document.addEventListener("keydown", onKey);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      window.removeEventListener("scroll", update);
-      window.removeEventListener("resize", onResize);
-    };
-  }, []);
-
-  useEffect(() => {
-    const hero = heroRef.current;
-    if (!hero) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    let frame = 0;
-
-    const update = () => {
-      frame = 0;
-      const bounds = hero.getBoundingClientRect();
-      const height = Math.max(1, hero.offsetHeight);
-      const progress = Math.min(1, Math.max(0, -bounds.top / height));
-      hero.style.setProperty("--hero-scroll", progress.toFixed(4));
-    };
-
-    const schedule = () => {
-      if (!frame) frame = window.requestAnimationFrame(update);
-    };
-
-    update();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-
-    return () => {
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, []);
-
-  useEffect(() => {
-    document.body.style.overflow = menuOpen ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previous;
     };
   }, [menuOpen]);
 
+  const chapter = chapters[activeChapter];
+  const stage = stages[activeStage];
+
   return (
-    <main className={styles.site} ref={siteRef}>
-      <header
-        className={styles.header}
-        data-scrolled={scrolled}
-        data-menu-open={menuOpen}
-        ref={headerRef}
-      >
-        <div className={styles.headerInner}>
+    <div className={styles.site} data-menu={menuOpen}>
+      <a href="#main" className={styles.skipLink}>
+        Skip to content
+      </a>
+
+      <header className={styles.header} data-scrolled={scrolled}>
+        <div className={`${styles.container} ${styles.headerInner}`}>
           <Link href="/" className={styles.brand} aria-label="Vidwan home">
-            <Wordmark />
+            <span className={styles.brandMark} aria-hidden="true">
+              V
+            </span>
+            <span>Vidwan</span>
           </Link>
 
-          <nav className={styles.nav} aria-label="Primary navigation">
+          <nav className={styles.desktopNav} aria-label="Main">
             {navLinks.map((link) => (
-              <a href={link.href} key={link.href}>
+              <a key={link.href} href={link.href}>
                 {link.label}
               </a>
             ))}
           </nav>
 
           <div className={styles.headerActions}>
-            <Link className={styles.signIn} href="/student/login">
-              Sign in
-            </Link>
-            <Link className={styles.headerCta} href="/register" data-magnetic>
-              Get started
-              <Arrow className={styles.arrow} />
-            </Link>
-          </div>
-
-          <button
-            className={styles.menuToggle}
-            type="button"
-            aria-label={menuOpen ? "Close navigation" : "Open navigation"}
-            aria-expanded={menuOpen}
-            aria-controls="mobile-navigation"
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <span />
-            <span />
-          </button>
-        </div>
-        <span className={styles.scrollProgress} aria-hidden="true" />
-      </header>
-
-      {menuOpen && (
-        <div className={styles.mobileMenu} id="mobile-navigation">
-          <nav aria-label="Mobile navigation">
-            {navLinks.map((link) => (
-              <a href={link.href} key={link.href} onClick={() => setMenuOpen(false)}>
-                {link.label}
-              </a>
-            ))}
-          </nav>
-          <div className={styles.mobileActions}>
-            <Link href="/student/login" className={styles.mobileSignIn} onClick={() => setMenuOpen(false)}>
+            <Link href="/student/login" className={styles.textLink}>
               Student sign in
             </Link>
-            <Link href="/register" className={styles.headerCta} onClick={() => setMenuOpen(false)}>
+            <Link href="/register" className={styles.headerCta}>
               Get started
-              <Arrow className={styles.arrow} />
             </Link>
+            <button
+              type="button"
+              className={styles.menuButton}
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={menuOpen}
+              aria-controls="mobile-menu"
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              <span aria-hidden="true" />
+              <span aria-hidden="true" />
+            </button>
           </div>
         </div>
-      )}
 
-      <section className={styles.hero} aria-labelledby="hero-title" ref={heroRef}>
-        <div className={styles.wrap}>
-          <p className={styles.eyebrow}>
-            <span aria-hidden="true" />
-            Model United Nations · Debate · Leadership
-          </p>
-
-          <div className={styles.heroWordLayer}>
-            <HeroWord />
-          </div>
-
-          <span className={styles.heroRule} aria-hidden="true" />
-
-          <div className={styles.heroGrid}>
-            <div className={styles.heroCopy}>
-              <p className={styles.heroStatement}>
-                Take the floor.
-                <span>Be ready.</span>
-              </p>
-              <p className={styles.lede}>
-                Learn to research an issue, represent a position and make a clear case — in a
-                Model UN committee, a debate round and beyond.
-              </p>
-              <div className={styles.heroActions}>
-                <Link href="/register" className={styles.primaryButton} data-magnetic>
-                  Find your starting point
-                  <Arrow className={styles.arrow} />
-                </Link>
-                <a href="#method" className={styles.ghostButton}>
-                  See how it works
+        {menuOpen && (
+          <div id="mobile-menu" className={styles.mobileMenu}>
+            <nav className={styles.mobileMenuLinks} aria-label="Mobile">
+              {navLinks.map((link) => (
+                <a key={link.href} href={link.href} onClick={() => setMenuOpen(false)}>
+                  {link.label}
+                  <span aria-hidden="true">→</span>
                 </a>
-              </div>
-            </div>
-
-            <aside className={styles.heroPanel} aria-label="The four movements of practice">
-              <div className={styles.panelHead}>
-                <span>Vidwan / Practice</span>
-                <span>01—04</span>
-              </div>
-              <ul className={styles.panelList}>
-                {["Research", "Speak", "Debate", "Resolve"].map((name, index) => (
-                  <li className={styles.panelRow} key={name}>
-                    <span>0{index + 1}</span>
-                    <strong>{name}</strong>
-                    <i>{["Frame", "Make", "Test", "Build"][index]}</i>
-                  </li>
-                ))}
-              </ul>
-              <div className={styles.panelFoot}>
-                <span>A delegate’s route</span>
-                <span>From page to room</span>
-              </div>
-            </aside>
-          </div>
-        </div>
-      </section>
-
-      <section className={styles.premise} id="about" aria-labelledby="premise-title">
-        <div className={styles.wrap}>
-          <div className={styles.premiseGrid} data-reveal>
-            <div>
-              <p className={styles.sectionLabel}>
-                <b>01</b>
-                <i aria-hidden="true" />
-                Why Vidwan
-              </p>
-              <h2 className={styles.premiseTitle} id="premise-title">
-                The work starts <span>before</span> you speak.
-              </h2>
-            </div>
-            <div className={styles.premiseBody}>
-              <p>
-                Vidwan helps students practise the parts of Model UN and debate that happen before
-                the speech.
-              </p>
-              <p>
-                Read closely. Build a position you can explain. Take questions seriously. Then work
-                with other people to find a way forward.
-              </p>
-              <a className={styles.textLink} href="#method">
-                See how the journey works
-                <Arrow className={styles.arrow} />
-              </a>
+              ))}
+            </nav>
+            <div className={styles.mobileMenuActions}>
+              <Link href="/register" className={styles.btnPrimary} onClick={() => setMenuOpen(false)}>
+                Get started
+              </Link>
+              <Link href="/student/login" className={styles.btnGhost} onClick={() => setMenuOpen(false)}>
+                Student sign in
+              </Link>
             </div>
           </div>
+        )}
+      </header>
 
-          <div className={styles.principles}>
-            {[
-              ["A", "Ask a better question", "Look past the headline and find the facts that shape the issue."],
-              ["B", "Make your case", "Give people a clear reason to understand — and challenge — your position."],
-              ["C", "Move the discussion", "Bring different views into the work and help a group take its next step."],
-            ].map(([mark, title, text], index) => (
-              <article
-                className={styles.principle}
-                data-reveal
-                key={mark}
-                style={{ "--reveal-delay": `${index * 90}ms` } as CSSProperties}
-              >
-                <header>
-                  <span>{mark}</span>
-                </header>
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </article>
+      <main id="main">
+        <section className={styles.hero}>
+          <div className={styles.container}>
+            <div className={styles.heroTop}>
+              <Reveal className={styles.heroCopy}>
+                <p className={styles.eyebrow}>Model United Nations · Debate · Leadership</p>
+                <h1 className={styles.heroTitle}>
+                  Take the floor.
+                  <span className={styles.heroAccent}>Be ready for it.</span>
+                </h1>
+                <p className={styles.heroText}>
+                  Vidwan helps students research, speak and lead with clarity. Start from where you
+                  are. Grow one room at a time.
+                </p>
+                <div className={styles.heroActions}>
+                  <Link href="/register" className={styles.btnPrimary}>
+                    Start your journey <span aria-hidden="true">→</span>
+                  </Link>
+                  <a href="#practice" className={styles.btnGhost}>
+                    See how it works
+                  </a>
+                </div>
+                <ul className={styles.heroProof}>
+                  <li>Beginner to advanced tracks</li>
+                  <li>Live online classes</li>
+                  <li>Feedback in every session</li>
+                </ul>
+              </Reveal>
+
+              <Reveal className={styles.heroArt} delay={120}>
+                <div aria-hidden="true" className={styles.artGrid}>
+                  <div className={`${styles.artCard} ${styles.artBlue}`}>
+                    <span className={styles.artLabel}>The delegate&apos;s route</span>
+                    <ol className={styles.artSteps}>
+                      <li>
+                        <span>01</span> Research
+                      </li>
+                      <li>
+                        <span>02</span> Speak
+                      </li>
+                      <li>
+                        <span>03</span> Debate
+                      </li>
+                      <li>
+                        <span>04</span> Lead
+                      </li>
+                    </ol>
+                    <span className={styles.artBadge}>Think → Speak → Lead</span>
+                  </div>
+                  <div className={`${styles.artCard} ${styles.artCoral}`}>
+                    <span className={styles.artBig}>5</span>
+                    <span className={styles.artCaption}>skills you keep for life</span>
+                  </div>
+                  <div className={`${styles.artCard} ${styles.artGold}`}>
+                    <span className={styles.artLabel}>From page to room</span>
+                    <span className={styles.artArrow}>↗</span>
+                  </div>
+                </div>
+              </Reveal>
+            </div>
+          </div>
+        </section>
+
+        <div className={styles.band} aria-label="Skills students practise">
+          <div className={`${styles.container} ${styles.bandInner}`}>
+            {bandWords.map((word, index) => (
+              <span key={word} className={styles.bandWord}>
+                {word}
+                {index < bandWords.length - 1 && (
+                  <span aria-hidden="true" className={styles.bandDot}>
+                    ●
+                  </span>
+                )}
+              </span>
             ))}
           </div>
         </div>
-      </section>
 
-      <PracticeExperience />
+        <section id="about" className={styles.section}>
+          <div className={styles.container}>
+            <Reveal>
+              <div className={styles.splitHead}>
+                <p className={styles.kicker}>01 — Why Vidwan</p>
+                <h2 className={styles.headline}>
+                  Not just a conference.
+                  <br />
+                  Practice for the real room.
+                </h2>
+              </div>
+            </Reveal>
 
-      <section className={styles.method} id="method" aria-labelledby="method-title">
-        <div className={styles.wrap}>
-          <div className={styles.methodHead} data-reveal>
-            <div>
-              <p className={styles.sectionLabel}>
-                <b>03</b>
-                <i aria-hidden="true" />
-                The Vidwan method
-              </p>
-              <h2 className={styles.sectionTitle} id="method-title">
-                Five skills. <span>One step at a time.</span>
-              </h2>
+            <div className={styles.introGrid}>
+              <Reveal className={styles.introLead}>
+                <p>
+                  Most students learn to speak by speaking. Vidwan gives them a safe place to start,
+                  a clear method to follow and honest feedback to improve.
+                </p>
+                <p>
+                  The classroom is the practice ground. The confidence students build here travels
+                  into debates, classrooms, interviews and every room where their voice matters.
+                </p>
+              </Reveal>
+
+              <div className={styles.promiseCards}>
+                {promises.map((promise, index) => (
+                  <Reveal key={promise.letter} delay={index * 80}>
+                    <article className={`${styles.promiseCard} ${promise.tone}`}>
+                      <span className={styles.promiseLetter} aria-hidden="true">
+                        {promise.letter}
+                      </span>
+                      <div>
+                        <h3 className={styles.promiseTitle}>{promise.title}</h3>
+                        <p>{promise.text}</p>
+                      </div>
+                    </article>
+                  </Reveal>
+                ))}
+              </div>
             </div>
-            <p className={styles.methodNote}>
-              Start with research, then move from an initial position to speaking, negotiation and
-              leadership.
-            </p>
           </div>
+        </section>
 
-          <div className={styles.methodGrid} data-reveal>
-            <div className={styles.stageRail} role="group" aria-label="Five stages of the Vidwan journey">
-              {stages.map((item, index) => (
-                <button
-                  aria-pressed={index === activeStage}
-                  className={styles.stageButton}
-                  key={item.number}
-                  onClick={() => setActiveStage(index)}
-                  type="button"
+        <section id="practice" className={`${styles.section} ${styles.sectionSoft}`}>
+          <div className={styles.container}>
+            <Reveal>
+              <div className={styles.splitHead}>
+                <p className={styles.kicker}>02 — Inside the journey</p>
+                <h2 className={styles.headline}>
+                  Four chapters.
+                  <br />
+                  One confident delegate.
+                </h2>
+              </div>
+            </Reveal>
+
+            <Reveal delay={80}>
+              <div className={styles.chapterTabs} role="tablist" aria-label="A delegate's journey">
+                {chapters.map((item, index) => (
+                  <button
+                    key={item.number}
+                    type="button"
+                    role="tab"
+                    id={`chapter-tab-${index}`}
+                    aria-selected={activeChapter === index}
+                    aria-controls="chapter-panel"
+                    className={styles.chapterTab}
+                    onClick={() => setActiveChapter(index)}
+                  >
+                    <span>{item.number}</span>
+                    {item.tab}
+                  </button>
+                ))}
+              </div>
+
+              <div
+                id="chapter-panel"
+                role="tabpanel"
+                aria-labelledby={`chapter-tab-${activeChapter}`}
+                className={styles.chapterPanel}
+              >
+                <div className={styles.chapterCopy}>
+                  <p className={styles.kicker}>{chapter.kicker}</p>
+                  <h3>{chapter.title}</h3>
+                  <p className={styles.chapterText}>{chapter.description}</p>
+                  <button
+                    type="button"
+                    className={styles.chapterNext}
+                    onClick={() => setActiveChapter((activeChapter + 1) % chapters.length)}
+                  >
+                    Next chapter <span aria-hidden="true">→</span>
+                  </button>
+                </div>
+
+                <div className={`${styles.chapterArt} ${chapter.tone}`} aria-hidden="true">
+                  <span className={styles.artLabel}>{chapter.artifact}</span>
+                  <p className={styles.chapterArtTitle}>{chapter.artifactTitle}</p>
+                  <ul className={styles.chapterArtList}>
+                    {chapter.artifactLines.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                  <span className={styles.artNote}>{chapter.note}</span>
+                </div>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+
+        <section id="method" className={styles.section}>
+          <div className={styles.container}>
+            <Reveal>
+              <div className={styles.splitHead}>
+                <p className={styles.kicker}>03 — The method</p>
+                <h2 className={styles.headline}>
+                  Five moves.
+                  <br />
+                  Every session.
+                </h2>
+              </div>
+            </Reveal>
+
+            <Reveal delay={80}>
+              <div className={styles.methodGrid}>
+                <div className={styles.methodList} role="tablist" aria-label="The Vidwan method">
+                  {stages.map((item, index) => (
+                    <button
+                      key={item.number}
+                      type="button"
+                      role="tab"
+                      id={`method-tab-${index}`}
+                      aria-selected={activeStage === index}
+                      aria-controls="method-panel"
+                      className={styles.methodButton}
+                      onClick={() => setActiveStage(index)}
+                    >
+                      <span className={styles.methodIndex}>{item.number}</span>
+                      <span>
+                        <span className={styles.methodName}>{item.title}</span>
+                        <span className={styles.methodSub}>{item.subtitle}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                <div
+                  id="method-panel"
+                  role="tabpanel"
+                  aria-labelledby={`method-tab-${activeStage}`}
+                  className={styles.methodPanel}
                 >
-                  <span>{item.number}</span>
-                  <strong>{item.title}</strong>
-                  <i aria-hidden="true" />
-                </button>
+                  <span className={styles.methodNumber} aria-hidden="true">
+                    {stage.number}
+                  </span>
+                  <h3>{stage.title}</h3>
+                  <p className={styles.methodLead}>{stage.subtitle}</p>
+                  <p className={styles.methodText}>{stage.description}</p>
+                  <ul className={styles.methodActions}>
+                    {stage.actions.map((action) => (
+                      <li key={action}>
+                        <span aria-hidden="true">✓</span>
+                        {action}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+
+        <section id="programs" className={`${styles.section} ${styles.sectionSoft}`}>
+          <div className={styles.container}>
+            <Reveal>
+              <div className={styles.splitHead}>
+                <p className={styles.kicker}>04 — Programs</p>
+                <h2 className={styles.headline}>
+                  Find your
+                  <br />
+                  starting point.
+                </h2>
+              </div>
+            </Reveal>
+
+            <div className={styles.programGrid}>
+              {programs.map((program, index) => (
+                <Reveal key={program.number} delay={index * 90}>
+                  <article className={`${styles.programCard} ${program.tone}`}>
+                    <span className={styles.programNumber}>{program.number}</span>
+                    <h3 className={styles.programTitle}>{program.title}</h3>
+                    <p className={styles.programText}>{program.text}</p>
+                    <span className={styles.programTag}>{program.tag}</span>
+                    <Link href="/register" className={styles.programLink}>
+                      Join this track <span aria-hidden="true">→</span>
+                    </Link>
+                  </article>
+                </Reveal>
               ))}
             </div>
 
-            <div className={styles.stageContent} key={stage.number}>
-              <p className={styles.stageKicker}>
-                Stage {stage.number}
-                <i aria-hidden="true" />
-                The delegate journey
+            <Reveal delay={120}>
+              <p className={styles.programsNote}>
+                Already learning with Vidwan?{" "}
+                <Link href="/student/login">Sign in to your student portal</Link> to see classes,
+                materials, assignments and feedback.
               </p>
-              <h3>
-                {stage.title}
-                <span>{stage.subtitle}</span>
-              </h3>
-              <p className={styles.stageDescription}>{stage.description}</p>
-              <ul className={styles.stageActions}>
-                {stage.actions.map((action, index) => (
-                  <li key={action}>
-                    <span>0{index + 1}</span>
-                    {action}
-                  </li>
-                ))}
-              </ul>
-              <Link href="/register" className={styles.stageLink}>
-                Begin here
-                <Arrow className={styles.arrow} />
-              </Link>
-            </div>
+            </Reveal>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className={styles.programs} id="programs" aria-labelledby="programs-title">
-        <div className={styles.wrap}>
-          <div className={styles.programsHead} data-reveal>
-            <div>
-              <p className={styles.sectionLabel}>
-                <b>04</b>
-                <i aria-hidden="true" />
-                Where you practise
-              </p>
-              <h2 className={styles.sectionTitle} id="programs-title">
-                Choose your <span>starting point.</span>
-              </h2>
-            </div>
-            <p className={styles.programsNote}>
-              Model UN, debate and leadership ask different things of you. The preparation travels
-              between them.
-            </p>
-          </div>
+        <section id="skills" className={styles.section}>
+          <div className={styles.container}>
+            <Reveal>
+              <div className={styles.splitHead}>
+                <p className={styles.kicker}>05 — What students build</p>
+                <h2 className={styles.headline}>
+                  Six skills.
+                  <br />
+                  Useful far beyond MUN.
+                </h2>
+              </div>
+            </Reveal>
 
-          <div className={styles.programList}>
-            {programs.map((program, index) => (
-              <Link
-                className={styles.programRow}
-                href="/register"
-                key={program.number}
-                data-reveal
-                style={{ "--reveal-delay": `${index * 80}ms` } as CSSProperties}
-                aria-label={`Explore ${program.title} with Vidwan`}
-              >
-                <span className={styles.programNumber}>{program.number}</span>
-                <span className={styles.programName}>
-                  {program.title}
-                  <span>{program.tag}</span>
-                </span>
-                <span className={styles.programText}>{program.text}</span>
-                <Arrow className={styles.programArrow} />
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className={styles.capabilities} id="skills" aria-labelledby="capabilities-title">
-        <div className={styles.wrap}>
-          <div className={styles.capabilitiesHead} data-reveal>
-            <div>
-              <p className={styles.sectionLabel}>
-                <b>05</b>
-                <i aria-hidden="true" />
-                What you keep
-              </p>
-              <h2 className={styles.capabilityTitle} id="capabilities-title">
-                What you learn <span>travels with you.</span>
-              </h2>
-            </div>
-            <div className={styles.capabilityNote}>
-              <p>
-                Use these habits in class, at a conference, in a team or the next time you need to
-                make a case.
-              </p>
-              <Link href="/register" className={styles.textLink}>
-                Start building your toolkit
-                <Arrow className={styles.arrow} />
-              </Link>
-            </div>
-          </div>
-
-          <div className={styles.capabilityGrid}>
-            {capabilities.map((item, index) => (
-              <article
-                className={styles.capability}
-                data-reveal
-                key={item.number}
-                style={{ "--reveal-delay": `${index * 70}ms` } as CSSProperties}
-              >
-                <span>{item.number}</span>
-                <h3>{item.title}</h3>
-                <p>{item.text}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className={styles.faq} id="faq" aria-labelledby="faq-title">
-        <div className={styles.wrap}>
-          <div className={styles.faqGrid}>
-            <div className={styles.faqIntro} data-reveal>
-              <p className={styles.sectionLabel}>
-                <b>06</b>
-                <i aria-hidden="true" />
-                Good questions
-              </p>
-              <h2 className={styles.faqTitle} id="faq-title">
-                Before you <span>step in.</span>
-              </h2>
-              <p>Start with the basics. Your next step can be simple.</p>
-              <Link href="/register" className={styles.primaryButton} data-magnetic>
-                Choose a starting point
-                <Arrow className={styles.arrow} />
-              </Link>
-            </div>
-
-            <div className={styles.faqList}>
-              {questions.map(({ question, answer }, index) => (
-                <details
-                  className={styles.faqItem}
-                  data-reveal
-                  key={question}
-                  style={{ "--reveal-delay": `${index * 70}ms` } as CSSProperties}
-                >
-                  <summary>
-                    <span>
-                      <i>0{index + 1}</i>
-                      {question}
-                    </span>
-                    <b aria-hidden="true">+</b>
-                  </summary>
-                  <p>{answer}</p>
-                </details>
+            <div className={styles.skillsGrid}>
+              {capabilities.map((skill, index) => (
+                <Reveal key={skill.number} delay={(index % 3) * 70}>
+                  <article className={styles.skillCard}>
+                    <span className={styles.skillNumber}>{skill.number}</span>
+                    <h3 className={styles.skillTitle}>{skill.title}</h3>
+                    <p className={styles.skillText}>{skill.text}</p>
+                  </article>
+                </Reveal>
               ))}
             </div>
-          </div>
-        </div>
-      </section>
 
-      <section className={styles.cta} aria-labelledby="cta-title">
-        <div className={styles.wrap}>
-          <div className={styles.ctaInner} data-reveal>
-            <p className={styles.sectionLabel}>
-              <b>07</b>
-              <i aria-hidden="true" />
-              Your next step
-            </p>
-            <h2 id="cta-title">
-              Your next speech
-              <span>starts here.</span>
-            </h2>
-            <p>
-              Pick a starting point, build your first position and practise how to explain it.
-            </p>
-            <div className={styles.ctaActions}>
-              <Link href="/register" className={styles.primaryButton} data-magnetic>
-                Get started with Vidwan
-                <Arrow className={styles.arrow} />
-              </Link>
-              <Link href="/student/login" className={styles.ghostButton}>
-                Already a student? Sign in
-              </Link>
+            <Reveal delay={100}>
+              <div className={styles.portalBanner}>
+                <div className={styles.portalCopy}>
+                  <p className={styles.kickerLight}>The Vidwan portal</p>
+                  <h3>Classes, materials and feedback in one calm place.</h3>
+                  <p>
+                    Students join live sessions, submit work and track progress. Teachers plan
+                    classes and share resources. Everyone stays on the same page.
+                  </p>
+                </div>
+                <div className={styles.portalActions}>
+                  <Link href="/student/login" className={styles.btnLight}>
+                    Student sign in <span aria-hidden="true">→</span>
+                  </Link>
+                  <Link href="/staff" className={styles.btnGhostLight}>
+                    Staff access
+                  </Link>
+                </div>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+
+        <section id="faq" className={`${styles.section} ${styles.sectionSoft}`}>
+          <div className={styles.container}>
+            <div className={styles.faqGrid}>
+              <Reveal>
+                <div className={styles.faqIntro}>
+                  <p className={styles.kicker}>06 — Questions</p>
+                  <h2 className={styles.headline}>Good to know before you begin.</h2>
+                  <p className={styles.faqText}>
+                    Still unsure about something? Register and tell us in the notes. We will help
+                    you pick the right track.
+                  </p>
+                  <Link href="/register" className={styles.btnPrimary}>
+                    Register your interest <span aria-hidden="true">→</span>
+                  </Link>
+                </div>
+              </Reveal>
+
+              <Reveal delay={100}>
+                <div className={styles.faqList}>
+                  {questions.map((item) => (
+                    <details key={item.question} className={styles.faqItem}>
+                      <summary className={styles.faqQuestion}>
+                        {item.question}
+                        <span aria-hidden="true" className={styles.faqPlus}>
+                          +
+                        </span>
+                      </summary>
+                      <p className={styles.faqAnswer}>{item.answer}</p>
+                    </details>
+                  ))}
+                </div>
+              </Reveal>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+
+        <section className={styles.ctaSection}>
+          <div className={styles.container}>
+            <Reveal>
+              <div className={styles.ctaCard}>
+                <div>
+                  <p className={styles.ctaKicker}>Your next speech starts here</p>
+                  <h2 className={styles.ctaTitle}>Ready to take the floor?</h2>
+                  <p className={styles.ctaText}>
+                    Tell us a little about yourself. We will help you find the right starting
+                    point.
+                  </p>
+                </div>
+                <div className={styles.ctaActions}>
+                  <Link href="/register" className={styles.ctaPrimary}>
+                    Start your journey <span aria-hidden="true">→</span>
+                  </Link>
+                  <a href="#about" className={styles.ctaGhost}>
+                    Learn about Vidwan
+                  </a>
+                </div>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+      </main>
 
       <footer className={styles.footer}>
-        <div className={styles.wrap}>
-          <div className={styles.footerTop} data-reveal>
+        <div className={styles.container}>
+          <div className={styles.footerTop}>
             <div className={styles.footerBrand}>
-              <Link href="/" aria-label="Vidwan home">
-                <Wordmark />
+              <Link href="/" className={styles.brand} aria-label="Vidwan home">
+                <span className={styles.brandMark} aria-hidden="true">
+                  V
+                </span>
+                <span>Vidwan</span>
               </Link>
-              <p>
-                Model UN, debate and leadership for students learning to research, represent and
-                make their case.
+              <p className={styles.footerText}>
+                Think · Speak · Lead. Practice for the rooms that matter.
               </p>
             </div>
 
-            <nav className={styles.footerNav} aria-label="Footer navigation">
-              <h2>Explore</h2>
-              <a href="#practice">The practice</a>
-              <a href="#method">The method</a>
-              <a href="#programs">Programs</a>
-              <a href="#faq">Questions</a>
-            </nav>
-
-            <nav className={styles.footerNav} aria-label="Access">
-              <h2>Access</h2>
-              <Link href="/register">Register</Link>
-              <Link href="/student/login">Student sign in</Link>
-              <Link href="/staff">Staff login</Link>
-            </nav>
+            <div className={styles.footerCols}>
+              <div className={styles.footerCol}>
+                <p className={styles.footerColTitle}>Explore</p>
+                {navLinks.map((link) => (
+                  <a key={link.href} href={link.href} className={styles.footerLink}>
+                    {link.label}
+                  </a>
+                ))}
+              </div>
+              <div className={styles.footerCol}>
+                <p className={styles.footerColTitle}>Get started</p>
+                <Link href="/register" className={styles.footerLink}>
+                  Register
+                </Link>
+                <Link href="/student/login" className={styles.footerLink}>
+                  Student sign in
+                </Link>
+                <Link href="/staff" className={styles.footerLink}>
+                  Staff access
+                </Link>
+              </div>
+            </div>
           </div>
 
-          <div className={styles.footerBottom} data-reveal>
-            <span>© {new Date().getFullYear()} Vidwan. All rights reserved.</span>
-            <span>MUN · Debate · Youth leadership</span>
+          <div className={styles.footerBottom}>
+            <span>© {new Date().getFullYear()} Vidwan</span>
+            <span>Model United Nations · Debate · Leadership</span>
           </div>
         </div>
       </footer>
-
-      <PointerEffects />
-    </main>
+    </div>
   );
 }
