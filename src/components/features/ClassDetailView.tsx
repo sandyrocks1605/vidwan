@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { useAppSession } from "@/components/app/AppShell";
 import { useToast } from "@/components/ui/Toast";
 import {
   Badge,
@@ -31,6 +32,8 @@ import type { StudentProfile } from "@/lib/types";
 export default function ClassDetailView() {
   const params = useParams<{ id: string }>();
   const classId = params?.id ?? "";
+  const { role, permissions } = useAppSession();
+  const canManageClasses = role === "admin" || permissions.can_manage_classes !== false;
   const toast = useToast();
 
   const [klass, setKlass] = useState<ClassInfo | null>(null);
@@ -267,14 +270,16 @@ export default function ClassDetailView() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <SearchInput value={search} onChange={setSearch} placeholder="Search roster…" className="w-full sm:w-48" />
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => setAddOpen(true)}
-                disabled={availableStudents.length === 0}
-              >
-                <Icon name="plus" size={14} /> Add student
-              </button>
+              {canManageClasses && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => setAddOpen(true)}
+                  disabled={availableStudents.length === 0}
+                >
+                  <Icon name="plus" size={14} /> Add student
+                </button>
+              )}
             </div>
           </div>
 
@@ -285,9 +290,11 @@ export default function ClassDetailView() {
                 title="No students in this class yet"
                 text="Add students from your Vidwan student list to start assigning work and taking attendance."
                 action={
-                  <button type="button" className="btn btn-primary" onClick={() => setAddOpen(true)}>
-                    <Icon name="plus" size={15} /> Add first student
-                  </button>
+                  canManageClasses ? (
+                    <button type="button" className="btn btn-primary" onClick={() => setAddOpen(true)}>
+                      <Icon name="plus" size={15} /> Add first student
+                    </button>
+                  ) : undefined
                 }
               />
             </div>
@@ -321,6 +328,7 @@ export default function ClassDetailView() {
                               const value = event.target.value;
                               if ((row.group_name ?? "") !== value.trim()) void updateGroup(row, value);
                             }}
+                            disabled={!canManageClasses}
                             aria-label={`Group for ${row.full_name}`}
                           />
                         </td>
@@ -328,25 +336,29 @@ export default function ClassDetailView() {
                           <Badge tone={row.status === "ACTIVE" ? "success" : "neutral"}>{row.status}</Badge>
                         </td>
                         <td>
-                          <div className="flex justify-end gap-1">
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => {
-                                setMoveTarget(row);
-                                setMoveClassId("");
-                              }}
-                            >
-                              Move
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm !text-red-300/70 hover:!text-red-200"
-                              onClick={() => setRemoveTarget(row)}
-                            >
-                              Remove
-                            </button>
-                          </div>
+                          {canManageClasses ? (
+                            <div className="flex justify-end gap-1">
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => {
+                                  setMoveTarget(row);
+                                  setMoveClassId("");
+                                }}
+                              >
+                                Move
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm !text-red-300/70 hover:!text-red-200"
+                                onClick={() => setRemoveTarget(row)}
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="block text-right text-xs text-[var(--app-faint)]">View only</span>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -373,23 +385,26 @@ export default function ClassDetailView() {
                           const value = event.target.value;
                           if ((row.group_name ?? "") !== value.trim()) void updateGroup(row, value);
                         }}
+                        disabled={!canManageClasses}
                       />
                     </div>
-                    <div className="mt-3 flex gap-2">
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => {
-                          setMoveTarget(row);
-                          setMoveClassId("");
-                        }}
-                      >
-                        Move class
-                      </button>
-                      <button type="button" className="btn btn-ghost btn-sm !text-red-300/80" onClick={() => setRemoveTarget(row)}>
-                        Remove
-                      </button>
-                    </div>
+                    {canManageClasses && (
+                      <div className="mt-3 flex gap-2">
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => {
+                            setMoveTarget(row);
+                            setMoveClassId("");
+                          }}
+                        >
+                          Move class
+                        </button>
+                        <button type="button" className="btn btn-ghost btn-sm !text-red-300/80" onClick={() => setRemoveTarget(row)}>
+                          Remove
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -446,7 +461,7 @@ export default function ClassDetailView() {
       </div>
 
       <Modal
-        open={addOpen}
+        open={addOpen && canManageClasses}
         onClose={() => setAddOpen(false)}
         title="Add students to this class"
         description="Choose a student and optionally place them in a group or section."
@@ -495,7 +510,7 @@ export default function ClassDetailView() {
       </Modal>
 
       <Modal
-        open={Boolean(moveTarget)}
+        open={Boolean(moveTarget) && canManageClasses}
         onClose={() => setMoveTarget(null)}
         title="Move student to another class"
         description={moveTarget ? `Move ${moveTarget.full_name} from "${klass.name}" to another class.` : ""}
@@ -520,7 +535,7 @@ export default function ClassDetailView() {
       </Modal>
 
       <ConfirmDialog
-        open={Boolean(removeTarget)}
+        open={Boolean(removeTarget) && canManageClasses}
         title="Remove student from this class?"
         text={removeTarget ? `${removeTarget.full_name} will lose access to this class's materials and assignments. Their account is not deleted.` : ""}
         confirmLabel="Remove from class"

@@ -44,6 +44,7 @@ export default function StudentDashboardPage() {
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [now, setNow] = useState(0);
 
   const load = useCallback(async () => {
     setError("");
@@ -72,6 +73,7 @@ export default function StudentDashboardPage() {
       setMeetings((meetingResult.data ?? []) as Meeting[]);
       setAttendance((attendanceResult.data ?? []) as PerfAttendance[]);
       setNotifications((notificationResult.data ?? []) as NotificationRow[]);
+      setNow(Date.now());
 
       if (classIds.length > 0) {
         const [assignmentResult, submissionResult] = await Promise.all([
@@ -111,7 +113,6 @@ export default function StudentDashboardPage() {
 
   const assignmentRows: AssignmentWithSub[] = useMemo(() => {
     const subMap = new Map(submissions.map((item) => [item.assignment_id, item]));
-    const now = Date.now();
     return assignments.map((assignment) => {
       const submission = subMap.get(assignment.id) ?? null;
       let status: AssignmentWithSub["status"] = "PENDING";
@@ -119,7 +120,7 @@ export default function StudentDashboardPage() {
       else if (assignment.due_at && new Date(assignment.due_at).getTime() < now) status = "OVERDUE";
       return { ...assignment, submission, status };
     });
-  }, [assignments, submissions]);
+  }, [assignments, submissions, now]);
 
   const pending = assignmentRows.filter((row) => row.status === "PENDING" || row.status === "OVERDUE");
   const gradedCount = assignmentRows.filter((row) => row.status === "GRADED" || row.status === "RETURNED").length;

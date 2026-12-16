@@ -219,6 +219,9 @@ export type TeacherInboxItem = {
   file_name: string | null;
   file_size: number | null;
   due_at: string | null;
+  publish_at: string;
+  notified_at: string | null;
+  emailed_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -228,6 +231,26 @@ export type TeacherInboxStatus = {
   teacher_id: string;
   read_at: string | null;
   completed_at: string | null;
+  reminder_sent_at?: string | null;
+};
+
+export type TeacherInboxReply = {
+  id: string;
+  item_id: string;
+  author_id: string;
+  author_role: "admin" | "teacher";
+  body: string;
+  created_at: string;
+};
+
+export type TeacherInboxTemplate = {
+  id: string;
+  created_by: string | null;
+  name: string;
+  type: "NOTE" | "PDF" | "MESSAGE" | "TASK";
+  title: string;
+  body: string;
+  created_at: string;
 };
 
 export type TeacherProfile = {

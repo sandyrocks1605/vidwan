@@ -75,8 +75,10 @@ export function ClassFormModal({
 
   useEffect(() => {
     if (open) {
-      setForm(initial);
-      setError("");
+      void Promise.resolve().then(() => {
+        setForm(initial);
+        setError("");
+      });
     }
   }, [open, initial]);
 
@@ -249,7 +251,9 @@ export function ClassFormModal({
 }
 
 export default function ClassesView({ isAdmin = false }: { isAdmin?: boolean }) {
+  const { role, permissions } = useAppSession();
   const toast = useToast();
+  const canManageClasses = role === "admin" || permissions.can_manage_classes !== false;
   const [classes, setClasses] = useState<ClassInfo[]>([]);
   const [subjects, setSubjects] = useState<SubjectOption[]>([]);
   const [terms, setTerms] = useState<TermOption[]>([]);
@@ -346,20 +350,27 @@ export default function ClassesView({ isAdmin = false }: { isAdmin?: boolean }) 
         title="Classes"
         description="Create classes, organise sections and choose who teaches each group."
         actions={
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => {
-              setEditing(emptyClassForm);
-              setModalOpen(true);
-            }}
-          >
-            <Icon name="plus" size={16} /> New class
-          </button>
+          canManageClasses ? (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setEditing(emptyClassForm);
+                setModalOpen(true);
+              }}
+            >
+              <Icon name="plus" size={16} /> New class
+            </button>
+          ) : undefined
         }
       />
 
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
+      {!canManageClasses && (
+        <InlineAlert tone="warning">
+          Class management is disabled for your teacher account by the administrator. You can still open your classes and view their content.
+        </InlineAlert>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Active classes" value={activeCount} icon="cap" tone="accent" />
@@ -400,7 +411,7 @@ export default function ClassesView({ isAdmin = false }: { isAdmin?: boolean }) 
               : "Create your first class to start adding students, materials and assignments."
           }
           action={
-            !search && view !== "archived" ? (
+            !search && view !== "archived" && canManageClasses ? (
               <button
                 type="button"
                 className="btn btn-primary"
@@ -454,43 +465,47 @@ export default function ClassesView({ isAdmin = false }: { isAdmin?: boolean }) 
                 <Link href={`/teacher/classes/${item.id}`} className="btn btn-secondary btn-sm">
                   Open class <Icon name="chevronRight" size={13} />
                 </Link>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    setEditing({
-                      id: item.id,
-                      name: item.name,
-                      section: item.section ?? "",
-                      subject_id: item.subject_id ?? "",
-                      teacher_id: item.teacher_id ?? "",
-                      description: item.description,
-                      room: item.room ?? "",
-                      academic_year: item.academic_year ?? "",
-                      term_id: item.term_id ?? "",
-                    });
-                    setModalOpen(true);
-                  }}
-                >
-                  <Icon name="edit" size={13} /> Edit
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => void toggleArchive(item)}
-                  disabled={busyId === item.id}
-                >
-                  <Icon name={item.is_archived ? "refresh" : "archive"} size={13} />
-                  {item.is_archived ? "Restore" : "Archive"}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm ml-auto !text-red-300/70 hover:!text-red-200"
-                  onClick={() => setDeleteTarget(item)}
-                  aria-label={`Delete ${item.name}`}
-                >
-                  <Icon name="trash" size={13} />
-                </button>
+                {canManageClasses && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => {
+                        setEditing({
+                          id: item.id,
+                          name: item.name,
+                          section: item.section ?? "",
+                          subject_id: item.subject_id ?? "",
+                          teacher_id: item.teacher_id ?? "",
+                          description: item.description,
+                          room: item.room ?? "",
+                          academic_year: item.academic_year ?? "",
+                          term_id: item.term_id ?? "",
+                        });
+                        setModalOpen(true);
+                      }}
+                    >
+                      <Icon name="edit" size={13} /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => void toggleArchive(item)}
+                      disabled={busyId === item.id}
+                    >
+                      <Icon name={item.is_archived ? "refresh" : "archive"} size={13} />
+                      {item.is_archived ? "Restore" : "Archive"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm ml-auto !text-red-300/70 hover:!text-red-200"
+                      onClick={() => setDeleteTarget(item)}
+                      aria-label={`Delete ${item.name}`}
+                    >
+                      <Icon name="trash" size={13} />
+                    </button>
+                  </>
+                )}
               </div>
             </article>
           ))}
@@ -498,7 +513,7 @@ export default function ClassesView({ isAdmin = false }: { isAdmin?: boolean }) 
       )}
 
       <ClassFormModal
-        open={modalOpen}
+        open={modalOpen && canManageClasses}
         onClose={() => setModalOpen(false)}
         initial={editing}
         subjects={subjects}

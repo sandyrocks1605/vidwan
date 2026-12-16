@@ -22,6 +22,7 @@ export default function StudentMeetingsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
+  const [now, setNow] = useState(0);
 
   const load = useCallback(async () => {
     setError("");
@@ -41,6 +42,7 @@ export default function StudentMeetingsPage() {
       }
       setMeetings(baseMeetings.map((item) => ({ ...item, teacher_name: names.get(item.created_by) ?? null })));
       setClasses(classList);
+      setNow(Date.now());
     } catch {
       setError("Your online classes could not be loaded. Please try again in a moment.");
     } finally {
@@ -54,7 +56,6 @@ export default function StudentMeetingsPage() {
 
   const classMap = useMemo(() => new Map(classes.map((item) => [item.id, item])), [classes]);
 
-  const now = Date.now();
   const upcoming = useMemo(
     () =>
       meetings

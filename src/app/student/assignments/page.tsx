@@ -31,6 +31,7 @@ export default function StudentAssignmentsPage() {
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "submitted" | "graded">("all");
+  const [now, setNow] = useState(0);
 
   const load = useCallback(async () => {
     setError("");
@@ -46,6 +47,7 @@ export default function StudentAssignmentsPage() {
       setClasses(classList);
       setAssignments((assignmentResult.data ?? []) as Assignment[]);
       setSubmissions((submissionResult.data ?? []) as Submission[]);
+      setNow(Date.now());
     } catch {
       setError("Your assignments could not be loaded. Please try again in a moment.");
     } finally {
@@ -61,7 +63,6 @@ export default function StudentAssignmentsPage() {
 
   const rows: Row[] = useMemo(() => {
     const subMap = new Map(submissions.map((item) => [item.assignment_id, item]));
-    const now = Date.now();
     return assignments.map((assignment) => {
       const submission = subMap.get(assignment.id) ?? null;
       let status: Row["status"] = "PENDING";
@@ -72,7 +73,7 @@ export default function StudentAssignmentsPage() {
       }
       return { assignment, submission, status };
     });
-  }, [assignments, submissions]);
+  }, [assignments, submissions, now]);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -93,8 +94,8 @@ export default function StudentAssignmentsPage() {
     (row) =>
       (row.status === "PENDING" || row.status === "OVERDUE") &&
       row.assignment.due_at &&
-      new Date(row.assignment.due_at).getTime() > Date.now() &&
-      new Date(row.assignment.due_at).getTime() < Date.now() + 72 * 3600 * 1000
+      new Date(row.assignment.due_at).getTime() > now &&
+      new Date(row.assignment.due_at).getTime() < now + 72 * 3600 * 1000
   ).length;
 
   const statusLabel = (status: Row["status"]) => {

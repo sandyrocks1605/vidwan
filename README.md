@@ -34,3 +34,13 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Browserless remote browser check
+
+`scripts/browserless-check.mjs` is a minimal Playwright workflow that connects to a Browserless managed browser and prints the title of `https://example.com/`.
+
+1. Create an account at [browserless.io](https://browserless.io/account/) and copy your API token.
+2. Put the token in `.env.local` (git-ignored): `BROWSERLESS_TOKEN=your_token`. `.env.example` shows the variable name.
+3. Run `npm run browserless:check`.
+
+To use another region, set `BROWSERLESS_ENDPOINT` (default: `wss://production-sfo.browserless.io`).

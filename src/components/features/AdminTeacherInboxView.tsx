@@ -20,7 +20,13 @@ import { Icon } from "@/lib/ui";
 import { formatBytes, formatDateTime, toInputDateTime } from "@/lib/format";
 import { downloadFile, getSignedUrl, removeFile, sanitizeFileName, uploadFile, validateFile } from "@/lib/storage";
 import { fetchTeacherProfiles } from "@/lib/data";
-import type { TeacherInboxItem, TeacherInboxStatus, TeacherProfile } from "@/lib/types";
+import type {
+  TeacherInboxItem,
+  TeacherInboxReply,
+  TeacherInboxStatus,
+  TeacherInboxTemplate,
+  TeacherProfile,
+} from "@/lib/types";
 
 type InboxType = TeacherInboxItem["type"];
 
@@ -32,6 +38,7 @@ const TYPE_OPTIONS: Array<{ value: InboxType; label: string; icon: string }> = [
 ];
 
 const PDF_RULES = [".pdf", "application/pdf"];
+const PAGE_SIZE = 20;
 
 type InboxForm = {
   id?: string;
@@ -39,6 +46,7 @@ type InboxForm = {
   title: string;
   body: string;
   due_at: string;
+  publish_at: string;
   recipientMode: "all" | "selected";
   recipientIds: string[];
 };
@@ -49,6 +57,7 @@ function blankForm(): InboxForm {
     title: "",
     body: "",
     due_at: "",
+    publish_at: toInputDateTime(new Date()),
     recipientMode: "all",
     recipientIds: [],
   };
@@ -66,10 +75,14 @@ export default function AdminTeacherInboxView() {
   const [items, setItems] = useState<TeacherInboxItem[]>([]);
   const [teachers, setTeachers] = useState<TeacherProfile[]>([]);
   const [statuses, setStatuses] = useState<TeacherInboxStatus[]>([]);
+  const [templates, setTemplates] = useState<TeacherInboxTemplate[]>([]);
+  const [replies, setReplies] = useState<TeacherInboxReply[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [now, setNow] = useState(0);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState<InboxForm>(blankForm());
@@ -77,26 +90,40 @@ export default function AdminTeacherInboxView() {
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<TeacherInboxItem | null>(null);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [busyId, setBusyId] = useState("");
-  const [now, setNow] = useState(0);
+
+  const [templateId, setTemplateId] = useState("");
+  const [templateName, setTemplateName] = useState("");
+  const [savingTemplate, setSavingTemplate] = useState(false);
+
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [replyBusyId, setReplyBusyId] = useState("");
 
   const load = useCallback(async () => {
     setError("");
     try {
       const supabase = getSupabaseClient();
-      const [itemRes, teacherList, statusRes] = await Promise.all([
+      const [itemRes, teacherList, statusRes, templateRes, replyRes] = await Promise.all([
         supabase.from("teacher_inbox_items").select("*").order("created_at", { ascending: false }),
         fetchTeacherProfiles(supabase),
         supabase.from("teacher_inbox_status").select("*"),
+        supabase.from("teacher_inbox_templates").select("*").order("name", { ascending: true }),
+        supabase.from("teacher_inbox_replies").select("*").order("created_at", { ascending: true }),
       ]);
       if (itemRes.error) throw itemRes.error;
       if (statusRes.error) throw statusRes.error;
+      if (templateRes.error) throw templateRes.error;
+      if (replyRes.error) throw replyRes.error;
       setItems((itemRes.data ?? []) as TeacherInboxItem[]);
       setTeachers(teacherList);
       setStatuses((statusRes.data ?? []) as TeacherInboxStatus[]);
+      setTemplates((templateRes.data ?? []) as TeacherInboxTemplate[]);
+      setReplies((replyRes.data ?? []) as TeacherInboxReply[]);
       setNow(Date.now());
     } catch {
-      setError("Teacher inbox could not be loaded. Run supabase/admin_teacher_inbox.sql in Supabase first.");
+      setError("Teacher inbox could not be loaded. Run supabase/admin_teacher_inbox.sql and supabase/2026_teacher_inbox_upgrade.sql in Supabase first.");
     } finally {
       setLoading(false);
     }
@@ -119,6 +146,16 @@ export default function AdminTeacherInboxView() {
     return map;
   }, [statuses]);
 
+  const repliesByItem = useMemo(() => {
+    const map = new Map<string, TeacherInboxReply[]>();
+    replies.forEach((row) => {
+      const list = map.get(row.item_id) ?? [];
+      list.push(row);
+      map.set(row.item_id, list);
+    });
+    return map;
+  }, [replies]);
+
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return items.filter((item) => {
@@ -127,6 +164,10 @@ export default function AdminTeacherInboxView() {
       return [item.title, item.body, item.file_name ?? ""].some((value) => value.toLowerCase().includes(term));
     });
   }, [items, search, typeFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const taskCount = items.filter((item) => item.type === "TASK").length;
   const pdfCount = items.filter((item) => item.type === "PDF").length;
@@ -142,6 +183,8 @@ export default function AdminTeacherInboxView() {
     setForm(blankForm());
     setFile(null);
     setFormError("");
+    setTemplateId("");
+    setTemplateName("");
     setModalOpen(true);
   };
 
@@ -152,12 +195,81 @@ export default function AdminTeacherInboxView() {
       title: item.title,
       body: item.body,
       due_at: item.due_at ? toInputDateTime(new Date(item.due_at)) : "",
+      publish_at: toInputDateTime(new Date(item.publish_at)),
       recipientMode: item.recipient_id ? "selected" : "all",
       recipientIds: item.recipient_id ? [item.recipient_id] : [],
     });
     setFile(null);
     setFormError("");
+    setTemplateId("");
+    setTemplateName("");
     setModalOpen(true);
+  };
+
+  const applyTemplate = (id: string) => {
+    setTemplateId(id);
+    const template = templates.find((item) => item.id === id);
+    if (!template) return;
+    setForm((current) => ({
+      ...current,
+      type: template.type,
+      title: template.title,
+      body: template.body,
+    }));
+  };
+
+  const saveTemplate = async () => {
+    if (!templateName.trim()) {
+      setFormError("Enter a template name.");
+      return;
+    }
+    if (!form.title.trim()) {
+      setFormError("Add a title before saving the template.");
+      return;
+    }
+    setSavingTemplate(true);
+    setFormError("");
+    try {
+      const { error: insertError } = await getSupabaseClient().from("teacher_inbox_templates").insert({
+        created_by: userId,
+        name: templateName.trim(),
+        type: form.type,
+        title: form.title.trim(),
+        body: form.body.trim(),
+      });
+      if (insertError) throw insertError;
+      toast.push("Template saved.");
+      setTemplateName("");
+      await load();
+    } catch (templateError) {
+      setFormError(templateError instanceof Error ? templateError.message : "The template could not be saved.");
+    } finally {
+      setSavingTemplate(false);
+    }
+  };
+
+  const deleteTemplate = async () => {
+    if (!templateId) return;
+    setSavingTemplate(true);
+    try {
+      const { error: deleteError } = await getSupabaseClient().from("teacher_inbox_templates").delete().eq("id", templateId);
+      if (deleteError) throw deleteError;
+      toast.push("Template deleted.");
+      setTemplateId("");
+      await load();
+    } catch {
+      toast.push("The template could not be deleted.", "error");
+    } finally {
+      setSavingTemplate(false);
+    }
+  };
+
+  const notifyEmail = async () => {
+    try {
+      await fetch("/api/notifications/teacher-inbox", { method: "POST" });
+    } catch {
+      // Email is best-effort; in-app notifications are already saved.
+    }
   };
 
   const submit = async (event: FormEvent) => {
@@ -191,18 +303,21 @@ export default function AdminTeacherInboxView() {
       let fileSize: number | null | undefined;
 
       if (file) {
-        uploadedPath = `resources/teacher-inbox/${crypto.randomUUID()}-${sanitizeFileName(file.name)}`;
+        uploadedPath = `teacher-inbox/${crypto.randomUUID()}-${sanitizeFileName(file.name)}`;
         await uploadFile(supabase, uploadedPath, file);
         filePath = uploadedPath;
         fileName = file.name;
         fileSize = file.size;
       }
 
+      const publishAt = form.publish_at ? new Date(form.publish_at).toISOString() : new Date().toISOString();
+      const scheduled = new Date(publishAt).getTime() > Date.now();
       const payload: Record<string, unknown> = {
         type: form.type,
         title: form.title.trim(),
         body: form.body.trim(),
         due_at: form.type === "TASK" && form.due_at ? new Date(form.due_at).toISOString() : null,
+        publish_at: publishAt,
       };
       if (filePath !== undefined) {
         payload.file_path = filePath;
@@ -223,7 +338,7 @@ export default function AdminTeacherInboxView() {
           .from("teacher_inbox_items")
           .insert({ ...payload, created_by: userId, recipient_id: null });
         if (insertError) throw insertError;
-        toast.push("Sent to all active teachers.");
+        toast.push(scheduled ? "Item scheduled for all active teachers." : "Sent to all active teachers.");
       } else {
         const rows = form.recipientIds.map((recipientId) => ({
           ...payload,
@@ -232,16 +347,42 @@ export default function AdminTeacherInboxView() {
         }));
         const { error: insertError } = await supabase.from("teacher_inbox_items").insert(rows);
         if (insertError) throw insertError;
-        toast.push(`Sent to ${rows.length} teacher${rows.length === 1 ? "" : "s"}.`);
+        toast.push(
+          scheduled
+            ? `Scheduled for ${rows.length} teacher${rows.length === 1 ? "" : "s"}.`
+            : `Sent to ${rows.length} teacher${rows.length === 1 ? "" : "s"}.`
+        );
       }
 
       setModalOpen(false);
       await load();
+      void notifyEmail();
     } catch (submitError) {
       if (uploadedPath) await removeFile(getSupabaseClient(), uploadedPath);
       setFormError(submitError instanceof Error ? submitError.message : "The item could not be sent.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const sendReply = async (item: TeacherInboxItem) => {
+    const body = (replyDrafts[item.id] ?? "").trim();
+    if (!body) return;
+    setReplyBusyId(item.id);
+    try {
+      const { error: insertError } = await getSupabaseClient().from("teacher_inbox_replies").insert({
+        item_id: item.id,
+        author_id: userId,
+        author_role: "admin",
+        body,
+      });
+      if (insertError) throw insertError;
+      setReplyDrafts((current) => ({ ...current, [item.id]: "" }));
+      await load();
+    } catch (replyError) {
+      toast.push(replyError instanceof Error ? replyError.message : "The reply could not be sent.", "error");
+    } finally {
+      setReplyBusyId("");
     }
   };
 
@@ -280,9 +421,32 @@ export default function AdminTeacherInboxView() {
       if (deleteTarget.file_path) await removeFile(supabase, deleteTarget.file_path);
       toast.push("Inbox item deleted.");
       setDeleteTarget(null);
+      setSelectedIds((current) => current.filter((id) => id !== deleteTarget.id));
       await load();
     } catch {
       toast.push("The inbox item could not be deleted.", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const removeSelected = async () => {
+    if (selectedIds.length === 0) return;
+    setSaving(true);
+    try {
+      const supabase = getSupabaseClient();
+      const targets = items.filter((item) => selectedIds.includes(item.id));
+      const { error: deleteError } = await supabase.from("teacher_inbox_items").delete().in("id", selectedIds);
+      if (deleteError) throw deleteError;
+      for (const target of targets) {
+        if (target.file_path) await removeFile(supabase, target.file_path);
+      }
+      toast.push(`${targets.length} inbox item${targets.length === 1 ? "" : "s"} deleted.`);
+      setSelectedIds([]);
+      setBulkDeleteOpen(false);
+      await load();
+    } catch {
+      toast.push("The selected items could not be deleted.", "error");
     } finally {
       setSaving(false);
     }
@@ -297,12 +461,18 @@ export default function AdminTeacherInboxView() {
     }));
   };
 
+  const toggleSelected = (id: string) => {
+    setSelectedIds((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
+  };
+
+  const allOnPageSelected = paged.length > 0 && paged.every((item) => selectedIds.includes(item.id));
+
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Communication"
         title="Teacher inbox"
-        description="Send notes, PDFs, messages and tasks to all active teachers or to selected teachers."
+        description="Send notes, PDFs, messages and tasks to all active teachers or to selected teachers. Schedule sends and save templates."
         actions={
           <button type="button" className="btn btn-primary" onClick={openCreate}>
             <Icon name="plus" size={16} /> New item
@@ -320,14 +490,43 @@ export default function AdminTeacherInboxView() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
-        <SearchInput value={search} onChange={setSearch} placeholder="Search title, message or file…" />
-        <select className="select" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)} aria-label="Filter by type">
+        <SearchInput
+          value={search}
+          onChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+          placeholder="Search title, message or file…"
+        />
+        <select
+          className="select"
+          value={typeFilter}
+          onChange={(event) => {
+            setTypeFilter(event.target.value);
+            setPage(1);
+          }}
+          aria-label="Filter by type"
+        >
           <option value="">All types</option>
           {TYPE_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </select>
       </div>
+
+      {selectedIds.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--app-line)] bg-white/[0.03] px-4 py-3">
+          <p className="text-xs text-[var(--app-muted)]">{selectedIds.length} selected</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelectedIds([])}>
+              Clear selection
+            </button>
+            <button type="button" className="btn btn-danger btn-sm" onClick={() => setBulkDeleteOpen(true)}>
+              <Icon name="trash" size={13} /> Delete selected
+            </button>
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <div className="space-y-3">{[0, 1, 2].map((item) => <LoadingCard key={item} lines={2} />)}</div>
@@ -345,76 +544,164 @@ export default function AdminTeacherInboxView() {
           }
         />
       ) : (
-        <div className="space-y-3">
-          {filtered.map((item) => {
-            const meta = typeMeta(item.type);
-            const itemStatuses = statusByItem.get(item.id) ?? [];
-            const readCount = itemStatuses.filter((row) => row.read_at).length;
-            const completedCount = itemStatuses.filter((row) => row.completed_at).length;
-            const totalRecipients = recipientCount(item);
-            return (
-              <article key={item.id} className="app-card app-card-hover p-5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone="info">{meta.label}</Badge>
-                      <Badge>{recipientLabel(item)}</Badge>
-                      {item.type === "TASK" && item.due_at && (
-                        <Badge tone={new Date(item.due_at).getTime() < now ? "danger" : "warning"}>
-                          Due {formatDateTime(item.due_at)}
-                        </Badge>
-                      )}
+        <>
+          <div className="flex items-center gap-2 px-1">
+            <input
+              id="select-all-inbox"
+              type="checkbox"
+              checked={allOnPageSelected}
+              onChange={(event) => {
+                if (event.target.checked) {
+                  setSelectedIds((current) => Array.from(new Set([...current, ...paged.map((item) => item.id)])));
+                } else {
+                  setSelectedIds((current) => current.filter((id) => !paged.some((item) => item.id === id)));
+                }
+              }}
+              className="h-4 w-4 accent-[#7aa7ff]"
+            />
+            <label htmlFor="select-all-inbox" className="text-xs text-[var(--app-muted)]">Select all on this page</label>
+          </div>
+          <div className="space-y-3">
+            {paged.map((item) => {
+              const meta = typeMeta(item.type);
+              const itemStatuses = statusByItem.get(item.id) ?? [];
+              const readCount = itemStatuses.filter((row) => row.read_at).length;
+              const completedCount = itemStatuses.filter((row) => row.completed_at).length;
+              const totalRecipients = recipientCount(item);
+              const scheduled = new Date(item.publish_at).getTime() > now;
+              const itemReplies = repliesByItem.get(item.id) ?? [];
+              return (
+                <article key={item.id} className="app-card app-card-hover p-5">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="flex min-w-0 gap-3">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(item.id)}
+                        onChange={() => toggleSelected(item.id)}
+                        aria-label={`Select ${item.title}`}
+                        className="mt-1 h-4 w-4 shrink-0 accent-[#7aa7ff]"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge tone="info">{meta.label}</Badge>
+                          <Badge>{recipientLabel(item)}</Badge>
+                          {scheduled && <Badge tone="warning">Scheduled {formatDateTime(item.publish_at)}</Badge>}
+                          {item.type === "TASK" && item.due_at && (
+                            <Badge tone={new Date(item.due_at).getTime() < now ? "danger" : "warning"}>
+                              Due {formatDateTime(item.due_at)}
+                            </Badge>
+                          )}
+                        </div>
+                        <h3 className="mt-2.5 text-base font-semibold tracking-[-0.02em] text-[var(--app-text)]">{item.title}</h3>
+                        {item.body && (
+                          <p className="mt-1.5 whitespace-pre-wrap text-sm leading-6 text-[var(--app-muted)]">{item.body}</p>
+                        )}
+                        {item.file_name && (
+                          <p className="mt-2 text-xs text-[var(--app-muted)]">
+                            <Icon name="file" size={12} className="mr-1 inline" />
+                            {item.file_name} {item.file_size ? `· ${formatBytes(item.file_size)}` : ""}
+                          </p>
+                        )}
+                        <p className="mt-2 text-[11px] text-[var(--app-faint)]">
+                          {scheduled ? `Scheduled for ${formatDateTime(item.publish_at)}` : `Sent ${formatDateTime(item.publish_at)}`} · Read by {readCount} of {totalRecipients}
+                          {item.type === "TASK" ? ` · Completed by ${completedCount}` : ""}
+                        </p>
+                      </div>
                     </div>
-                    <h3 className="mt-2.5 text-base font-semibold tracking-[-0.02em] text-[var(--app-text)]">{item.title}</h3>
-                    {item.body && (
-                      <p className="mt-1.5 whitespace-pre-wrap text-sm leading-6 text-[var(--app-muted)]">{item.body}</p>
-                    )}
-                    {item.file_name && (
-                      <p className="mt-2 text-xs text-[var(--app-muted)]">
-                        <Icon name="file" size={12} className="mr-1 inline" />
-                        {item.file_name} {item.file_size ? `· ${formatBytes(item.file_size)}` : ""}
-                      </p>
-                    )}
-                    <p className="mt-2 text-[11px] text-[var(--app-faint)]">
-                      Sent {formatDateTime(item.created_at)} · Read by {readCount} of {totalRecipients}
-                      {item.type === "TASK" ? ` · Completed by ${completedCount}` : ""}
-                    </p>
+                    <div className="flex shrink-0 flex-wrap gap-1.5">
+                      {item.file_path && (
+                        <>
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void openFile(item)} disabled={busyId === item.id}>
+                            <Icon name="eye" size={13} /> Open
+                          </button>
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void download(item)} disabled={busyId === item.id}>
+                            <Icon name="download" size={13} /> Download
+                          </button>
+                        </>
+                      )}
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => openEdit(item)}>
+                        <Icon name="edit" size={13} /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm !text-red-300/70 hover:!text-red-200"
+                        onClick={() => setDeleteTarget(item)}
+                        aria-label={`Delete ${item.title}`}
+                      >
+                        <Icon name="trash" size={13} />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex shrink-0 flex-wrap gap-1.5">
-                    {item.file_path && (
-                      <>
-                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => void openFile(item)} disabled={busyId === item.id}>
-                          <Icon name="eye" size={13} /> Open
-                        </button>
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void download(item)} disabled={busyId === item.id}>
-                          <Icon name="download" size={13} /> Download
-                        </button>
-                      </>
+
+                  <div className="mt-4 border-t border-[var(--app-line)] pt-4">
+                    {itemReplies.length > 0 && (
+                      <div className="mb-3 space-y-2">
+                        {itemReplies.map((reply) => (
+                          <div key={reply.id} className="rounded-xl border border-[var(--app-line)] bg-white/[0.02] px-3.5 py-2.5">
+                            <p className="text-[11px] text-[var(--app-faint)]">
+                              {reply.author_role === "admin" ? "Admin" : teacherMap.get(reply.author_id)?.name ?? "Teacher"} · {formatDateTime(reply.created_at)}
+                            </p>
+                            <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[var(--app-text)]">{reply.body}</p>
+                          </div>
+                        ))}
+                      </div>
                     )}
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => openEdit(item)}>
-                      <Icon name="edit" size={13} /> Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm !text-red-300/70 hover:!text-red-200"
-                      onClick={() => setDeleteTarget(item)}
-                      aria-label={`Delete ${item.title}`}
-                    >
-                      <Icon name="trash" size={13} />
-                    </button>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <input
+                        className="input flex-1"
+                        value={replyDrafts[item.id] ?? ""}
+                        onChange={(event) => setReplyDrafts((current) => ({ ...current, [item.id]: event.target.value }))}
+                        placeholder="Reply to this item…"
+                        aria-label={`Reply to ${item.title}`}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={replyBusyId === item.id || !(replyDrafts[item.id] ?? "").trim()}
+                        onClick={() => void sendReply(item)}
+                      >
+                        <Icon name="send" size={13} /> Reply
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-[var(--app-muted)]">
+                Page {safePage} of {totalPages} · {filtered.length} items
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((value) => Math.max(1, value - 1))}
+                >
+                  <Icon name="chevronLeft" size={13} /> Previous
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
+                >
+                  Next <Icon name="chevronRight" size={13} />
+                </button>
+              </div>
+            </div>
+          )}
+        </>
       )}
 
       <Modal
         open={modalOpen}
         onClose={saving ? () => {} : () => setModalOpen(false)}
         title={form.id ? "Edit inbox item" : "Send to teachers"}
-        description="Teachers receive a notification in Vidwan when you send an item."
+        description="Teachers receive a notification in Vidwan when you send an item. Choose a future send time to schedule it."
         wide
         footer={
           <>
@@ -428,6 +715,42 @@ export default function AdminTeacherInboxView() {
         }
       >
         <form id="teacher-inbox-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+          {!form.id && (
+            <div className="sm:col-span-2 rounded-xl border border-[var(--app-line)] bg-white/[0.02] p-3.5">
+              <p className="label">Templates</p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_auto]">
+                <select
+                  className="select"
+                  value={templateId}
+                  onChange={(event) => applyTemplate(event.target.value)}
+                  aria-label="Use a template"
+                >
+                  <option value="">Choose a saved template…</option>
+                  {templates.map((template) => (
+                    <option key={template.id} value={template.id}>{template.name}</option>
+                  ))}
+                </select>
+                {templateId && (
+                  <button type="button" className="btn btn-ghost btn-sm !text-red-300/80" onClick={() => void deleteTemplate()} disabled={savingTemplate}>
+                    <Icon name="trash" size={13} /> Delete template
+                  </button>
+                )}
+              </div>
+              <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_auto]">
+                <input
+                  className="input"
+                  value={templateName}
+                  onChange={(event) => setTemplateName(event.target.value)}
+                  placeholder="Save current title and body as template…"
+                  aria-label="Template name"
+                />
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => void saveTemplate()} disabled={savingTemplate}>
+                  <Icon name="save" size={13} /> Save template
+                </button>
+              </div>
+            </div>
+          )}
+
           <div>
             <label className="label" htmlFor="inbox-type">Type *</label>
             <select
@@ -489,6 +812,18 @@ export default function AdminTeacherInboxView() {
               />
             </div>
           )}
+
+          <div>
+            <label className="label" htmlFor="inbox-publish">Send time</label>
+            <input
+              id="inbox-publish"
+              type="datetime-local"
+              className="input"
+              value={form.publish_at}
+              onChange={(event) => setForm({ ...form, publish_at: event.target.value })}
+            />
+            <p className="mt-1.5 text-xs text-[var(--app-faint)]">Choose a future time to schedule this item.</p>
+          </div>
 
           {form.type === "PDF" && (
             <div className="sm:col-span-2">
@@ -568,6 +903,16 @@ export default function AdminTeacherInboxView() {
         busy={saving}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => void remove()}
+      />
+
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        title={`Delete ${selectedIds.length} inbox item${selectedIds.length === 1 ? "" : "s"}?`}
+        text="The selected items and their files will be removed for teachers. This cannot be undone."
+        confirmLabel="Delete selected"
+        busy={saving}
+        onCancel={() => setBulkDeleteOpen(false)}
+        onConfirm={() => void removeSelected()}
       />
     </div>
   );

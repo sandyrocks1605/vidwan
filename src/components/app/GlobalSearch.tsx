@@ -26,9 +26,11 @@ export function GlobalSearch({
 
   useEffect(() => {
     if (!open) return;
-    setQuery("");
-    setResults([]);
-    setError("");
+    void Promise.resolve().then(() => {
+      setQuery("");
+      setResults([]);
+      setError("");
+    });
     const timer = window.setTimeout(() => inputRef.current?.focus(), 40);
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();

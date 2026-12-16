@@ -38,6 +38,9 @@ export default function AdminDashboardPage() {
   const [attendance, setAttendance] = useState<Array<{ status: string }>>([]);
   const [audit, setAudit] = useState<AuditRow[]>([]);
   const [announcements, setAnnouncements] = useState<Array<{ id: string; title: string; message: string; created_at: string; is_published: boolean }>>([]);
+  const [inboxItems, setInboxItems] = useState<Array<{ id: string; type: string; recipient_id: string | null; due_at: string | null; publish_at: string }>>([]);
+  const [inboxStatuses, setInboxStatuses] = useState<Array<{ item_id: string; teacher_id: string; read_at: string | null; completed_at: string | null }>>([]);
+  const [now, setNow] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -45,7 +48,7 @@ export default function AdminDashboardPage() {
     setError("");
     try {
       const supabase = getSupabaseClient();
-      const [studentRes, teacherRes, classRes, rosterRes, assignmentRes, meetingRes, attendanceRes, auditRes, announcementRes] = await Promise.all([
+      const [studentRes, teacherRes, classRes, rosterRes, assignmentRes, meetingRes, attendanceRes, auditRes, announcementRes, inboxItemRes, inboxStatusRes] = await Promise.all([
         supabase.from("student_profiles").select("user_id, status"),
         supabase.from("teacher_profiles").select("user_id, name, status"),
         supabase.from("classes").select("id, name, section, teacher_id, is_archived"),
@@ -55,8 +58,10 @@ export default function AdminDashboardPage() {
         supabase.from("attendance").select("status").limit(10000),
         supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(10),
         supabase.from("announcements").select("id, title, message, created_at, is_published").order("created_at", { ascending: false }).limit(4),
+        supabase.from("teacher_inbox_items").select("id, type, recipient_id, due_at, publish_at"),
+        supabase.from("teacher_inbox_status").select("item_id, teacher_id, read_at, completed_at"),
       ]);
-      const firstError = [studentRes, teacherRes, classRes, rosterRes, assignmentRes, meetingRes, attendanceRes, auditRes, announcementRes].find((res) => res.error)?.error;
+      const firstError = [studentRes, teacherRes, classRes, rosterRes, assignmentRes, meetingRes, attendanceRes, auditRes, announcementRes, inboxItemRes, inboxStatusRes].find((res) => res.error)?.error;
       if (firstError) throw firstError;
 
       setStudents((studentRes.data ?? []) as Array<{ user_id: string; status: string }>);
@@ -69,6 +74,9 @@ export default function AdminDashboardPage() {
       setAttendance((attendanceRes.data ?? []) as Array<{ status: string }>);
       setAudit((auditRes.data ?? []) as AuditRow[]);
       setAnnouncements((announcementRes.data ?? []) as Array<{ id: string; title: string; message: string; created_at: string; is_published: boolean }>);
+      setInboxItems((inboxItemRes.data ?? []) as Array<{ id: string; type: string; recipient_id: string | null; due_at: string | null; publish_at: string }>);
+      setInboxStatuses((inboxStatusRes.data ?? []) as Array<{ item_id: string; teacher_id: string; read_at: string | null; completed_at: string | null }>);
+      setNow(Date.now());
 
       if (assignmentList.length > 0) {
         const { data: subData, error: subError } = await supabase
@@ -166,6 +174,28 @@ export default function AdminDashboardPage() {
   const activeStudents = students.filter((item) => item.status === "ACTIVE").length;
   const activeTeachers = teachers.filter((item) => item.status === "ACTIVE").length;
 
+  const inboxStats = useMemo(() => {
+    const published = inboxItems.filter((item) => new Date(item.publish_at).getTime() <= now);
+    const publishedIds = new Set(published.map((item) => item.id));
+    const relevantStatuses = inboxStatuses.filter((row) => publishedIds.has(row.item_id));
+    const recipientsFor = (item: { recipient_id: string | null }) => (item.recipient_id ? 1 : Math.max(activeTeachers, 1));
+    const expectedReads = published.reduce((sum, item) => sum + recipientsFor(item), 0);
+    const readCount = relevantStatuses.filter((row) => row.read_at).length;
+    const readRate = expectedReads > 0 ? Math.round((readCount / expectedReads) * 100) : null;
+    let openTasks = 0;
+    let overdueTasks = 0;
+    published
+      .filter((item) => item.type === "TASK")
+      .forEach((item) => {
+        const total = recipientsFor(item);
+        const completed = relevantStatuses.filter((row) => row.item_id === item.id && row.completed_at).length;
+        const open = Math.max(0, total - completed);
+        openTasks += open;
+        if (item.due_at && new Date(item.due_at).getTime() < now) overdueTasks += open;
+      });
+    return { total: published.length, readRate, openTasks, overdueTasks };
+  }, [inboxItems, inboxStatuses, activeTeachers, now]);
+
   const actionLabel = (row: AuditRow) => {
     const verb = row.action === "insert" ? "created" : row.action === "update" ? "updated" : row.action === "delete" ? "deleted" : row.action;
     const entity = row.entity_type.replaceAll("_", " ");
@@ -214,6 +244,22 @@ export default function AdminDashboardPage() {
           <StatCard label="Assignment completion" value={completionPct !== null ? `${completionPct}%` : "—"} hint={expectedSubmissions > 0 ? `${submissions.length} of ${expectedSubmissions} expected submissions` : "No published assignments"} icon="clipboard" />
           <StatCard label="Evaluation progress" value={`${gradedSubmissionPct}%`} hint={`${submissions.length - gradedCount} awaiting grading`} icon="clock" tone={submissions.length - gradedCount > 0 ? "warning" : "success"} />
         </div>
+
+        <section className="app-card p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="app-section-title">Teacher inbox</h2>
+              <p className="mt-1 text-xs text-[var(--app-muted)]">Read rate and task progress for items sent to teachers.</p>
+            </div>
+            <Link href="/admin/teacher-inbox" className="text-xs text-[#9dc0ff] hover:text-white">Open teacher inbox</Link>
+          </div>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard label="Items sent" value={inboxStats.total} icon="mail" tone="accent" />
+            <StatCard label="Read rate" value={inboxStats.readRate !== null ? `${inboxStats.readRate}%` : "—"} hint={inboxStats.total > 0 ? "Across all published items" : "No items sent yet"} icon="eye" tone={(inboxStats.readRate ?? 100) >= 75 ? "success" : "warning"} />
+            <StatCard label="Open tasks" value={inboxStats.openTasks} icon="clipboard" tone={inboxStats.openTasks > 0 ? "warning" : "success"} />
+            <StatCard label="Overdue tasks" value={inboxStats.overdueTasks} icon="alert" tone={inboxStats.overdueTasks > 0 ? "danger" : "default"} />
+          </div>
+        </section>
 
         {students.length === 0 && teachers.length === 0 && classes.length === 0 ? (
           <EmptyState

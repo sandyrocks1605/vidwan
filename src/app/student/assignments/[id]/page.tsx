@@ -40,6 +40,7 @@ export default function StudentAssignmentDetailPage() {
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [busyDownload, setBusyDownload] = useState(false);
+  const [now, setNow] = useState(0);
 
   const load = useCallback(async () => {
     if (!assignmentId) return;
@@ -59,6 +60,7 @@ export default function StudentAssignmentDetailPage() {
       }
       setAssignment(found);
       setSubmission((submissionResult.data as Submission | null) ?? null);
+      setNow(Date.now());
     } catch {
       setError("This assignment could not be loaded. Please try again in a moment.");
     } finally {
@@ -72,14 +74,16 @@ export default function StudentAssignmentDetailPage() {
 
   useEffect(() => {
     if (!submission) return;
-    setContent(submission.content ?? "");
-    if (Array.isArray(submission.answers)) {
-      const next: Record<number, number> = {};
-      submission.answers.forEach((value, index) => {
-        if (typeof value === "number") next[index] = value;
-      });
-      setAnswers(next);
-    }
+    void Promise.resolve().then(() => {
+      setContent(submission.content ?? "");
+      if (Array.isArray(submission.answers)) {
+        const next: Record<number, number> = {};
+        submission.answers.forEach((value, index) => {
+          if (typeof value === "number") next[index] = value;
+        });
+        setAnswers(next);
+      }
+    });
   }, [submission]);
 
   const questions: QuizQuestion[] = useMemo(
@@ -87,7 +91,7 @@ export default function StudentAssignmentDetailPage() {
     [assignment]
   );
 
-  const duePassed = assignment?.due_at ? new Date(assignment.due_at).getTime() < Date.now() : false;
+  const duePassed = assignment?.due_at ? new Date(assignment.due_at).getTime() < now : false;
   const canEditSubmission = Boolean(
     submission &&
       assignment?.allow_resubmit &&

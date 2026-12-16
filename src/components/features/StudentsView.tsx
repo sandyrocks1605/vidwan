@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { useAppSession } from "@/components/app/AppShell";
 import { useToast } from "@/components/ui/Toast";
 import {
   Badge,
@@ -43,7 +44,9 @@ const emptyForm: StudentForm = {
 };
 
 export default function StudentsView() {
+  const { role, permissions } = useAppSession();
   const toast = useToast();
+  const canCreateStudents = role === "admin" || permissions.can_create_students !== false;
   const [students, setStudents] = useState<StudentProfile[]>([]);
   const [classes, setClasses] = useState<ClassInfo[]>([]);
   const [memberships, setMemberships] = useState<Array<{ class_id: string; student_id: string }>>([]);
@@ -140,6 +143,10 @@ export default function StudentsView() {
 
   const createStudent = async (event: FormEvent) => {
     event.preventDefault();
+    if (!canCreateStudents) {
+      setFormError("Student account creation is disabled for your teacher account by the administrator.");
+      return;
+    }
     setFormError("");
     setCreating(true);
     try {
@@ -268,22 +275,29 @@ export default function StudentsView() {
         title="Students"
         description="Create student accounts, assign them to your classes, reset passwords and review their progress."
         actions={
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => {
-              setForm(emptyForm);
-              setCreateClasses([]);
-              setFormError("");
-              setCreateOpen(true);
-            }}
-          >
-            <Icon name="plus" size={16} /> New student
-          </button>
+          canCreateStudents ? (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setForm(emptyForm);
+                setCreateClasses([]);
+                setFormError("");
+                setCreateOpen(true);
+              }}
+            >
+              <Icon name="plus" size={16} /> New student
+            </button>
+          ) : undefined
         }
       />
 
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
+      {!canCreateStudents && (
+        <InlineAlert tone="warning">
+          Student account management is disabled for your teacher account by the administrator. You can still view students and their progress.
+        </InlineAlert>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Total students" value={students.length} icon="users" tone="accent" />
@@ -317,7 +331,7 @@ export default function StudentsView() {
           title={search || statusFilter !== "all" ? "No students match your filters" : "No students yet"}
           text="Create a student account with a temporary password. They can sign in immediately."
           action={
-            !search ? (
+            !search && canCreateStudents ? (
               <button
                 type="button"
                 className="btn btn-primary"
@@ -372,20 +386,24 @@ export default function StudentsView() {
                           <button type="button" className="btn btn-secondary btn-sm" onClick={() => void openDetail(student)}>
                             View
                           </button>
-                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setNewPassword(""); setResetError(""); setResetTarget(student); }}>
-                            Reset password
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            disabled={busyId === student.user_id}
-                            onClick={() => {
-                              if (student.status === "ACTIVE") setDeactivateTarget(student);
-                              else void toggleStatus(student);
-                            }}
-                          >
-                            {student.status === "ACTIVE" ? "Deactivate" : "Activate"}
-                          </button>
+                          {canCreateStudents && (
+                            <>
+                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setNewPassword(""); setResetError(""); setResetTarget(student); }}>
+                                Reset password
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                disabled={busyId === student.user_id}
+                                onClick={() => {
+                                  if (student.status === "ACTIVE") setDeactivateTarget(student);
+                                  else void toggleStatus(student);
+                                }}
+                              >
+                                {student.status === "ACTIVE" ? "Deactivate" : "Activate"}
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -411,18 +429,22 @@ export default function StudentsView() {
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => void openDetail(student)}>View</button>
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setNewPassword(""); setResetError(""); setResetTarget(student); }}>Reset password</button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      disabled={busyId === student.user_id}
-                      onClick={() => {
-                        if (student.status === "ACTIVE") setDeactivateTarget(student);
-                        else void toggleStatus(student);
-                      }}
-                    >
-                      {student.status === "ACTIVE" ? "Deactivate" : "Activate"}
-                    </button>
+                    {canCreateStudents && (
+                      <>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setNewPassword(""); setResetError(""); setResetTarget(student); }}>Reset password</button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={busyId === student.user_id}
+                          onClick={() => {
+                            if (student.status === "ACTIVE") setDeactivateTarget(student);
+                            else void toggleStatus(student);
+                          }}
+                        >
+                          {student.status === "ACTIVE" ? "Deactivate" : "Activate"}
+                        </button>
+                      </>
+                    )}
                   </div>
                 </article>
               );

@@ -17,7 +17,7 @@ import {
 import { Icon } from "@/lib/ui";
 import { formatBytes, formatDateTime } from "@/lib/format";
 import { downloadFile, getSignedUrl } from "@/lib/storage";
-import type { TeacherInboxItem, TeacherInboxStatus } from "@/lib/types";
+import type { TeacherInboxItem, TeacherInboxReply, TeacherInboxStatus } from "@/lib/types";
 
 type InboxType = TeacherInboxItem["type"];
 
@@ -38,6 +38,7 @@ export default function TeacherInboxView() {
 
   const [items, setItems] = useState<TeacherInboxItem[]>([]);
   const [statuses, setStatuses] = useState<Map<string, TeacherInboxStatus>>(new Map());
+  const [replies, setReplies] = useState<TeacherInboxReply[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -45,29 +46,36 @@ export default function TeacherInboxView() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [busyId, setBusyId] = useState("");
   const [now, setNow] = useState(0);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [replyBusyId, setReplyBusyId] = useState("");
 
   const load = useCallback(async () => {
     if (!userId) return;
     setError("");
     try {
       const supabase = getSupabaseClient();
-      const [itemRes, statusRes] = await Promise.all([
+      const nowIso = new Date().toISOString();
+      const [itemRes, statusRes, replyRes] = await Promise.all([
         supabase
           .from("teacher_inbox_items")
           .select("*")
           .or(`recipient_id.is.null,recipient_id.eq.${userId}`)
+          .lte("publish_at", nowIso)
           .order("created_at", { ascending: false }),
         supabase.from("teacher_inbox_status").select("*").eq("teacher_id", userId),
+        supabase.from("teacher_inbox_replies").select("*").order("created_at", { ascending: true }),
       ]);
       if (itemRes.error) throw itemRes.error;
       if (statusRes.error) throw statusRes.error;
+      if (replyRes.error) throw replyRes.error;
       setItems((itemRes.data ?? []) as TeacherInboxItem[]);
       const map = new Map<string, TeacherInboxStatus>();
       ((statusRes.data ?? []) as TeacherInboxStatus[]).forEach((row) => map.set(row.item_id, row));
       setStatuses(map);
+      setReplies((replyRes.data ?? []) as TeacherInboxReply[]);
       setNow(Date.now());
     } catch {
-      setError("Your admin inbox could not be loaded. Run supabase/admin_teacher_inbox.sql in Supabase first.");
+      setError("Your admin inbox could not be loaded. Run supabase/admin_teacher_inbox.sql and supabase/2026_teacher_inbox_upgrade.sql in Supabase first.");
     } finally {
       setLoading(false);
     }
@@ -76,6 +84,16 @@ export default function TeacherInboxView() {
   useEffect(() => {
     void Promise.resolve().then(load);
   }, [load]);
+
+  const repliesByItem = useMemo(() => {
+    const map = new Map<string, TeacherInboxReply[]>();
+    replies.forEach((row) => {
+      const list = map.get(row.item_id) ?? [];
+      list.push(row);
+      map.set(row.item_id, list);
+    });
+    return map;
+  }, [replies]);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -105,6 +123,7 @@ export default function TeacherInboxView() {
       teacher_id: userId,
       read_at: patch.read_at !== undefined ? patch.read_at : current?.read_at ?? null,
       completed_at: patch.completed_at !== undefined ? patch.completed_at : current?.completed_at ?? null,
+      reminder_sent_at: current?.reminder_sent_at ?? null,
     };
     const { error: upsertError } = await getSupabaseClient()
       .from("teacher_inbox_status")
@@ -130,17 +149,40 @@ export default function TeacherInboxView() {
     setBusyId(item.id);
     try {
       const current = statuses.get(item.id);
-      const now = new Date().toISOString();
-      const completedAt = current?.completed_at ? null : now;
+      const nowIso = new Date().toISOString();
+      const completedAt = current?.completed_at ? null : nowIso;
       await saveStatus(item, {
         completed_at: completedAt,
-        read_at: current?.read_at ?? now,
+        read_at: current?.read_at ?? nowIso,
       });
       toast.push(completedAt ? "Task marked complete." : "Task reopened.");
     } catch {
       toast.push("Could not update this task.", "error");
     } finally {
       setBusyId("");
+    }
+  };
+
+  const sendReply = async (item: TeacherInboxItem) => {
+    if (!userId) return;
+    const body = (replyDrafts[item.id] ?? "").trim();
+    if (!body) return;
+    setReplyBusyId(item.id);
+    try {
+      await markRead(item);
+      const { error: insertError } = await getSupabaseClient().from("teacher_inbox_replies").insert({
+        item_id: item.id,
+        author_id: userId,
+        author_role: "teacher",
+        body,
+      });
+      if (insertError) throw insertError;
+      setReplyDrafts((current) => ({ ...current, [item.id]: "" }));
+      await load();
+    } catch (replyError) {
+      toast.push(replyError instanceof Error ? replyError.message : "The reply could not be sent.", "error");
+    } finally {
+      setReplyBusyId("");
     }
   };
 
@@ -176,7 +218,7 @@ export default function TeacherInboxView() {
       <PageHeader
         eyebrow="Communication"
         title="From admin"
-        description="Notes, PDFs, messages and tasks sent to you by the administrator."
+        description="Notes, PDFs, messages and tasks sent to you by the administrator. Reply to ask a question or confirm a task."
       />
 
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
@@ -200,6 +242,7 @@ export default function TeacherInboxView() {
           type="button"
           className={`btn ${unreadOnly ? "btn-primary" : "btn-secondary"}`}
           onClick={() => setUnreadOnly((value) => !value)}
+          aria-pressed={unreadOnly}
         >
           Unread only
         </button>
@@ -222,6 +265,7 @@ export default function TeacherInboxView() {
             const completed = Boolean(status?.completed_at);
             const overdue =
               item.type === "TASK" && !completed && item.due_at && new Date(item.due_at).getTime() < now;
+            const itemReplies = repliesByItem.get(item.id) ?? [];
             return (
               <article key={item.id} className={`app-card app-card-hover p-5 ${unread ? "border-[#7aa7ff]/30" : ""}`}>
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -247,7 +291,7 @@ export default function TeacherInboxView() {
                       </p>
                     )}
                     <p className="mt-2 text-[11px] text-[var(--app-faint)]">
-                      Received {formatDateTime(item.created_at)}
+                      Received {formatDateTime(item.publish_at)}
                       {completed && status?.completed_at ? ` · Completed ${formatDateTime(status.completed_at)}` : ""}
                     </p>
                   </div>
@@ -278,6 +322,45 @@ export default function TeacherInboxView() {
                         <Icon name="checkSquare" size={13} /> Mark read
                       </button>
                     )}
+                  </div>
+                </div>
+
+                <div className="mt-4 border-t border-[var(--app-line)] pt-4">
+                  {itemReplies.length > 0 && (
+                    <div className="mb-3 space-y-2">
+                      {itemReplies.map((reply) => (
+                        <div
+                          key={reply.id}
+                          className={`rounded-xl border px-3.5 py-2.5 ${
+                            reply.author_role === "admin"
+                              ? "border-[#7aa7ff]/25 bg-[#7aa7ff]/[0.08]"
+                              : "border-[var(--app-line)] bg-white/[0.02]"
+                          }`}
+                        >
+                          <p className="text-[11px] text-[var(--app-faint)]">
+                            {reply.author_role === "admin" ? "Administrator" : "You"} · {formatDateTime(reply.created_at)}
+                          </p>
+                          <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[var(--app-text)]">{reply.body}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      className="input flex-1"
+                      value={replyDrafts[item.id] ?? ""}
+                      onChange={(event) => setReplyDrafts((current) => ({ ...current, [item.id]: event.target.value }))}
+                      placeholder="Write a reply to the administrator…"
+                      aria-label={`Reply to ${item.title}`}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={replyBusyId === item.id || !(replyDrafts[item.id] ?? "").trim()}
+                      onClick={() => void sendReply(item)}
+                    >
+                      <Icon name="send" size={13} /> Reply
+                    </button>
                   </div>
                 </div>
               </article>

@@ -70,9 +70,10 @@ function meetingStart(meeting: Pick<Meeting, "date" | "start_time">) {
 }
 
 export default function MeetingsView() {
-  const { userId } = useAppSession();
+  const { userId, role, permissions } = useAppSession();
   const pathname = usePathname();
   const toast = useToast();
+  const canCreateMeetings = role === "admin" || permissions.can_create_meetings !== false;
 
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [classes, setClasses] = useState<ClassInfo[]>([]);
@@ -94,6 +95,7 @@ export default function MeetingsView() {
   const [busyId, setBusyId] = useState("");
   const [remindingId, setRemindingId] = useState("");
   const [pageNotice, setPageNotice] = useState<{ tone: "success" | "error" | "warning"; text: string } | null>(null);
+  const [now, setNow] = useState(0);
 
   const returnPath = pathname.startsWith("/admin/") ? "/admin/meetings" : "/teacher/meetings";
   const origin = typeof window !== "undefined" ? window.location.origin : "";
@@ -121,6 +123,7 @@ export default function MeetingsView() {
       if (meetingResult.error) throw meetingResult.error;
       setMeetings((meetingResult.data ?? []) as Meeting[]);
       setClasses(classList);
+      setNow(Date.now());
     } catch {
       setError("Meetings could not be loaded. If you just updated Vidwan, run supabase/2026_platform_upgrade.sql first.");
     } finally {
@@ -130,28 +133,29 @@ export default function MeetingsView() {
 
   useEffect(() => {
     void Promise.resolve().then(load);
-    void loadGoogle();
+    void Promise.resolve().then(loadGoogle);
   }, [load, loadGoogle]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const result = params.get("google");
     if (!result) return;
-    if (result === "connected") {
-      setPageNotice({ tone: "success", text: "Google account connected. You can now create Google Meet classes." });
-    } else if (result === "denied") {
-      setPageNotice({ tone: "warning", text: "Google connection was cancelled." });
-    } else if (result === "not_configured") {
-      setPageNotice({ tone: "warning", text: "Google Meet is not configured on the server yet. Follow the setup steps below." });
-      setSetupOpen(true);
-    } else {
-      setPageNotice({ tone: "error", text: "Google could not be connected. Please try again." });
-    }
+    void Promise.resolve().then(() => {
+      if (result === "connected") {
+        setPageNotice({ tone: "success", text: "Google account connected. You can now create Google Meet classes." });
+      } else if (result === "denied") {
+        setPageNotice({ tone: "warning", text: "Google connection was cancelled." });
+      } else if (result === "not_configured") {
+        setPageNotice({ tone: "warning", text: "Google Meet is not configured on the server yet. Follow the setup steps below." });
+        setSetupOpen(true);
+      } else {
+        setPageNotice({ tone: "error", text: "Google could not be connected. Please try again." });
+      }
+    });
     window.history.replaceState(null, "", pathname);
   }, [pathname]);
 
   const classNames = useMemo(() => new Map(classes.map((item) => [item.id, item.name])), [classes]);
-  const now = Date.now();
 
   const upcoming = useMemo(
     () =>
@@ -181,6 +185,10 @@ export default function MeetingsView() {
   }, [view, upcoming, history, search, classNames]);
 
   const openGoogleFlow = () => {
+    if (!canCreateMeetings) {
+      toast.push("Creating meetings is disabled for your teacher account by the administrator.", "error");
+      return;
+    }
     if (!google) {
       void loadGoogle();
       toast.push("Checking your Google connection…", "info");
@@ -191,7 +199,7 @@ export default function MeetingsView() {
       return;
     }
     if (!google.connected) {
-      window.location.href = `/api/google/connect?return=${encodeURIComponent(returnPath)}`;
+      window.location.href = new URL(`/api/google/connect?return=${encodeURIComponent(returnPath)}`, window.location.origin).toString();
       return;
     }
     setEditing(null);
@@ -201,6 +209,10 @@ export default function MeetingsView() {
   };
 
   const openManualCreate = () => {
+    if (!canCreateMeetings) {
+      toast.push("Creating meetings is disabled for your teacher account by the administrator.", "error");
+      return;
+    }
     setEditing(null);
     setForm({ ...blankForm(classes[0]?.id ?? ""), location: "Vidwan Studio", meeting_link: "" });
     setFormError("");
@@ -208,6 +220,10 @@ export default function MeetingsView() {
   };
 
   const openEdit = (meeting: Meeting) => {
+    if (!canCreateMeetings) {
+      toast.push("Editing meetings is disabled for your teacher account by the administrator.", "error");
+      return;
+    }
     setEditing(meeting);
     setForm({
       title: meeting.title,
@@ -406,19 +422,26 @@ export default function MeetingsView() {
         title="Meetings"
         description="Create real Google Meet classes, schedule sessions and keep every student's calendar up to date."
         actions={
-          <>
-            <button type="button" className="btn btn-secondary" onClick={openManualCreate}>
-              <Icon name="calendar" size={15} /> Schedule manually
-            </button>
-            <button type="button" className="btn btn-primary" onClick={openGoogleFlow}>
-              <Icon name="video" size={16} /> Create Google Meet
-            </button>
-          </>
+          canCreateMeetings ? (
+            <>
+              <button type="button" className="btn btn-secondary" onClick={openManualCreate}>
+                <Icon name="calendar" size={15} /> Schedule manually
+              </button>
+              <button type="button" className="btn btn-primary" onClick={openGoogleFlow}>
+                <Icon name="video" size={16} /> Create Google Meet
+              </button>
+            </>
+          ) : undefined
         }
       />
 
       {pageNotice && <InlineAlert tone={pageNotice.tone}>{pageNotice.text}</InlineAlert>}
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
+      {!canCreateMeetings && (
+        <InlineAlert tone="warning">
+          Creating and editing meetings is disabled for your teacher account by the administrator. You can still view and join meetings.
+        </InlineAlert>
+      )}
 
       <section className="app-card p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -513,7 +536,7 @@ export default function MeetingsView() {
           title={search ? "No meetings match your search" : view === "history" ? "No past meetings yet" : "No upcoming classes"}
           text="Click “Create Google Meet” to generate a real Meet link and share it with a class automatically."
           action={
-            !search && view !== "history" ? (
+            !search && view !== "history" && canCreateMeetings ? (
               <button type="button" className="btn btn-primary" onClick={openGoogleFlow}>
                 <Icon name="video" size={15} /> Create Google Meet
               </button>
@@ -591,25 +614,29 @@ export default function MeetingsView() {
                         <Icon name="bell" size={13} /> {remindingId === meeting.id ? "Sending…" : "Remind"}
                       </button>
                     )}
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => openEdit(meeting)}>
-                      <Icon name="edit" size={13} /> Edit
-                    </button>
-                    {isUpcoming && (
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm !text-amber-200/80 hover:!text-amber-100"
-                        onClick={() => setCancelTarget(meeting)}
-                      >
-                        Cancel
-                      </button>
+                    {canCreateMeetings && (
+                      <>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => openEdit(meeting)}>
+                          <Icon name="edit" size={13} /> Edit
+                        </button>
+                        {isUpcoming && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm !text-amber-200/80 hover:!text-amber-100"
+                            onClick={() => setCancelTarget(meeting)}
+                          >
+                            Cancel
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm !text-red-300/70 hover:!text-red-200"
+                          onClick={() => setDeleteTarget(meeting)}
+                        >
+                          <Icon name="trash" size={13} />
+                        </button>
+                      </>
                     )}
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm !text-red-300/70 hover:!text-red-200"
-                      onClick={() => setDeleteTarget(meeting)}
-                    >
-                      <Icon name="trash" size={13} />
-                    </button>
                   </div>
                 </div>
               </article>
@@ -619,7 +646,7 @@ export default function MeetingsView() {
       )}
 
       <Modal
-        open={activeModal !== null}
+        open={activeModal !== null && canCreateMeetings}
         onClose={saving ? () => {} : () => setMode(null)}
         title={
           activeModal === "google"

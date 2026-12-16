@@ -25,6 +25,7 @@ type TeacherForm = { name: string; email: string; password: string };
 type Perms = { can_create_students: boolean; can_manage_classes: boolean; can_create_meetings: boolean; can_publish_announcements: boolean };
 
 const defaultPerms: Perms = { can_create_students: true, can_manage_classes: true, can_create_meetings: true, can_publish_announcements: true };
+const PAGE_SIZE = 20;
 const permLabels: Array<{ key: keyof Perms; label: string; help: string }> = [
   { key: "can_create_students", label: "Create student accounts", help: "Add students directly from the teacher workspace." },
   { key: "can_manage_classes", label: "Manage classes", help: "Create classes, rosters and groups." },
@@ -50,6 +51,7 @@ export default function AdminTeachersPage() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "ACTIVE" | "INACTIVE">("all");
+  const [page, setPage] = useState(1);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState<TeacherForm>({ name: "", email: "", password: "" });
@@ -116,6 +118,10 @@ export default function AdminTeachersPage() {
     });
     return map;
   }, [classes]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const activeCount = teachers.filter((teacher) => teacher.status === "ACTIVE").length;
   const subjectOptions = useMemo(() => {
@@ -331,14 +337,17 @@ export default function AdminTeachersPage() {
               <button
                 key={option}
                 type="button"
-                onClick={() => setStatusFilter(option)}
+                onClick={() => {
+                  setStatusFilter(option);
+                  setPage(1);
+                }}
                 className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${statusFilter === option ? "bg-white/[0.09] text-white" : "text-[var(--app-muted)] hover:text-white"}`}
               >
                 {option === "all" ? "All" : option === "ACTIVE" ? "Active" : "Inactive"}
               </button>
             ))}
           </div>
-          <SearchInput value={search} onChange={setSearch} placeholder="Search teachers, subjects…" className="sm:w-72" />
+          <SearchInput value={search} onChange={(value) => { setSearch(value); setPage(1); }} placeholder="Search teachers, subjects…" className="sm:w-72" />
         </div>
 
         {loading ? (
@@ -346,6 +355,7 @@ export default function AdminTeachersPage() {
         ) : filtered.length === 0 ? (
           <EmptyState icon="cap" title={teachers.length === 0 ? "No teachers yet" : "No teachers match your filters"} text={teachers.length === 0 ? "Create a teacher account with a temporary password. They can start building classes immediately." : "Try a different search or status."} />
         ) : (
+          <>
           <div className="app-card overflow-hidden">
             <div className="overflow-x-auto">
               <table className="data-table">
@@ -360,7 +370,7 @@ export default function AdminTeachersPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((teacher) => {
+                  {paged.map((teacher) => {
                     const teacherClasses = classesByTeacher.get(teacher.user_id) ?? [];
                     return (
                       <tr key={teacher.user_id}>
@@ -397,6 +407,20 @@ export default function AdminTeachersPage() {
               </table>
             </div>
           </div>
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-[var(--app-muted)]">Page {safePage} of {totalPages} · {filtered.length} teachers</p>
+              <div className="flex gap-2">
+                <button type="button" className="btn btn-secondary btn-sm" disabled={safePage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>
+                  <Icon name="chevronLeft" size={13} /> Previous
+                </button>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={safePage >= totalPages} onClick={() => setPage((value) => Math.min(totalPages, value + 1))}>
+                  Next <Icon name="chevronRight" size={13} />
+                </button>
+              </div>
+            </div>
+          )}
+          </>
         )}
 
         <Modal

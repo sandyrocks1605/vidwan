@@ -43,8 +43,9 @@ function freshForm(): FormState {
 }
 
 export default function AnnouncementsView() {
-  const { userId } = useAppSession();
+  const { userId, role, permissions } = useAppSession();
   const toast = useToast();
+  const canPublish = role === "admin" || permissions.can_publish_announcements !== false;
   const [items, setItems] = useState<Announcement[]>([]);
   const [classes, setClasses] = useState<ClassInfo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -57,6 +58,7 @@ export default function AnnouncementsView() {
   const [formError, setFormError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<Announcement | null>(null);
   const [toggleId, setToggleId] = useState("");
+  const [now, setNow] = useState(0);
 
   const load = useCallback(async () => {
     setError("");
@@ -69,6 +71,7 @@ export default function AnnouncementsView() {
       if (announcementResult.error) throw announcementResult.error;
       setItems((announcementResult.data ?? []) as Announcement[]);
       setClasses(classList);
+      setNow(Date.now());
     } catch {
       setError("Announcements could not be loaded. Make sure the database upgrade has been applied.");
     } finally {
@@ -83,7 +86,7 @@ export default function AnnouncementsView() {
   const classNames = useMemo(() => new Map(classes.map((item) => [item.id, item.name])), [classes]);
 
   const isPublishedNow = (item: Announcement) =>
-    item.is_published && new Date(item.publish_at).getTime() <= Date.now();
+    item.is_published && new Date(item.publish_at).getTime() <= now;
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -203,13 +206,20 @@ export default function AnnouncementsView() {
         title="Announcements"
         description="Share updates with an entire class or with every active student on Vidwan."
         actions={
-          <button type="button" className="btn btn-primary" onClick={openCreate}>
-            <Icon name="plus" size={16} /> New announcement
-          </button>
+          canPublish ? (
+            <button type="button" className="btn btn-primary" onClick={openCreate}>
+              <Icon name="plus" size={16} /> New announcement
+            </button>
+          ) : undefined
         }
       />
 
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
+      {!canPublish && (
+        <InlineAlert tone="warning">
+          Publishing announcements is disabled for your teacher account by the administrator. You can still read announcements.
+        </InlineAlert>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Total announcements" value={items.length} icon="bell" tone="accent" />
@@ -245,7 +255,7 @@ export default function AnnouncementsView() {
           title={search ? "No announcements match your search" : "No announcements yet"}
           text="Publish a class update, a deadline reminder or an important notice for students."
           action={
-            !search ? (
+            !search && canPublish ? (
               <button type="button" className="btn btn-primary" onClick={openCreate}>
                 <Icon name="plus" size={15} /> New announcement
               </button>
@@ -255,7 +265,7 @@ export default function AnnouncementsView() {
       ) : (
         <div className="space-y-3">
           {filtered.map((item) => {
-            const scheduled = item.is_published && new Date(item.publish_at).getTime() > Date.now();
+            const scheduled = item.is_published && new Date(item.publish_at).getTime() > now;
             return (
               <article key={item.id} className="app-card app-card-hover p-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -283,27 +293,29 @@ export default function AnnouncementsView() {
                       {isPublishedNow(item) ? `Published ${formatDateTime(item.publish_at)}` : `Created ${formatDateTime(item.created_at)}`}
                     </p>
                   </div>
-                  <div className="flex shrink-0 flex-wrap gap-1.5">
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => openEdit(item)}>
-                      <Icon name="edit" size={13} /> Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => void togglePublish(item)}
-                      disabled={toggleId === item.id}
-                    >
-                      {item.is_published ? "Unpublish" : "Publish"}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm !text-red-300/70 hover:!text-red-200"
-                      onClick={() => setDeleteTarget(item)}
-                      aria-label={`Delete ${item.title}`}
-                    >
-                      <Icon name="trash" size={14} />
-                    </button>
-                  </div>
+                  {canPublish && (
+                    <div className="flex shrink-0 flex-wrap gap-1.5">
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => openEdit(item)}>
+                        <Icon name="edit" size={13} /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => void togglePublish(item)}
+                        disabled={toggleId === item.id}
+                      >
+                        {item.is_published ? "Unpublish" : "Publish"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm !text-red-300/70 hover:!text-red-200"
+                        onClick={() => setDeleteTarget(item)}
+                        aria-label={`Delete ${item.title}`}
+                      >
+                        <Icon name="trash" size={14} />
+                      </button>
+                    </div>
+                  )}
                 </div>
               </article>
             );

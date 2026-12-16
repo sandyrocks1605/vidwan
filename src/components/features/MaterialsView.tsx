@@ -90,6 +90,7 @@ export default function MaterialsView() {
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Resource | null>(null);
   const [busyId, setBusyId] = useState("");
+  const [now, setNow] = useState(0);
 
   const load = useCallback(async () => {
     setError("");
@@ -102,6 +103,7 @@ export default function MaterialsView() {
       if (resourceResult.error) throw resourceResult.error;
       setResources((resourceResult.data ?? []) as Resource[]);
       setClasses(classList);
+      setNow(Date.now());
     } catch {
       setError("Study materials could not be loaded. If you just updated Vidwan, run supabase/2026_platform_upgrade.sql first.");
     } finally {
@@ -126,7 +128,7 @@ export default function MaterialsView() {
     });
   }, [resources, search, classFilter, typeFilter]);
 
-  const liveCount = resources.filter((item) => new Date(item.publish_at).getTime() <= Date.now()).length;
+  const liveCount = resources.filter((item) => new Date(item.publish_at).getTime() <= now).length;
 
   const openCreate = () => {
     setForm(blankForm(classFilter || classes[0]?.id || ""));
@@ -337,7 +339,7 @@ export default function MaterialsView() {
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((item) => {
             const meta = typeMeta(item.type);
-            const scheduled = new Date(item.publish_at).getTime() > Date.now();
+            const scheduled = new Date(item.publish_at).getTime() > now;
             return (
               <article key={item.id} className="app-card app-card-hover flex flex-col p-5">
                 <div className="flex items-start justify-between gap-3">

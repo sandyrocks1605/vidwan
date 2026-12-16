@@ -82,9 +82,10 @@ type SessionValue = {
   name: string;
   role: Role;
   workspace: Role;
+  permissions: Record<string, boolean>;
 };
 
-const EMPTY_SESSION: SessionValue = { userId: "", email: "", name: "", role: "student", workspace: "student" };
+const EMPTY_SESSION: SessionValue = { userId: "", email: "", name: "", role: "student", workspace: "student", permissions: {} };
 const SessionContext = createContext<SessionValue>(EMPTY_SESSION);
 
 export function useAppSession() {
@@ -144,6 +145,7 @@ export default function AppShell({ role, children }: { role: Role; children: Rea
             name: user.email?.split("@")[0] ?? "Administrator",
             role: "admin",
             workspace: "admin",
+            permissions: {},
           });
           setStatus("ready");
           return;
@@ -152,7 +154,7 @@ export default function AppShell({ role, children }: { role: Role; children: Rea
         if (role === "teacher") {
           const { data: teacher, error } = await supabase
             .from("teacher_profiles")
-            .select("name, is_teacher, status")
+            .select("name, is_teacher, status, permissions")
             .eq("user_id", user.id)
             .maybeSingle();
           if (!active) return;
@@ -168,6 +170,7 @@ export default function AppShell({ role, children }: { role: Role; children: Rea
               name: teacher.name || user.email?.split("@")[0] || "Teacher",
               role: "teacher",
               workspace: "teacher",
+              permissions: (teacher.permissions ?? {}) as Record<string, boolean>,
             });
             setStatus("ready");
             return;
@@ -185,6 +188,7 @@ export default function AppShell({ role, children }: { role: Role; children: Rea
               name: user.email?.split("@")[0] || "Administrator",
               role: "admin",
               workspace: "teacher",
+              permissions: {},
             });
             setStatus("ready");
             return;
@@ -223,6 +227,7 @@ export default function AppShell({ role, children }: { role: Role; children: Rea
           name: profile.full_name || user.email?.split("@")[0] || "Student",
           role: "student",
           workspace: "student",
+          permissions: {},
         });
         setStatus("ready");
       } catch {
@@ -252,7 +257,7 @@ export default function AppShell({ role, children }: { role: Role; children: Rea
 
   useEffect(() => {
     if (status !== "ready" || !session) return;
-    void loadNotifications();
+    void Promise.resolve().then(loadNotifications);
     const timer = window.setInterval(() => void loadNotifications(), 45000);
     const onFocus = () => void loadNotifications();
     window.addEventListener("focus", onFocus);
@@ -274,9 +279,11 @@ export default function AppShell({ role, children }: { role: Role; children: Rea
   }, []);
 
   useEffect(() => {
-    setMobileOpen(false);
-    setBellOpen(false);
-    setProfileOpen(false);
+    void Promise.resolve().then(() => {
+      setMobileOpen(false);
+      setBellOpen(false);
+      setProfileOpen(false);
+    });
   }, [pathname]);
 
   const unreadCount = useMemo(() => notifications.filter((item) => !item.read_at).length, [notifications]);
@@ -412,6 +419,12 @@ export default function AppShell({ role, children }: { role: Role; children: Rea
     <SessionContext.Provider value={session}>
       <ToastProvider>
         <div className="app-page lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-[#0d1526] focus:px-4 focus:py-2 focus:text-sm focus:text-white focus:shadow-lg"
+          >
+            Skip to main content
+          </a>
           <aside className="sticky top-0 hidden h-[100dvh] border-r border-[var(--app-line)] bg-[#080e1a]/70 lg:block">
             {sidebar}
           </aside>
@@ -616,7 +629,7 @@ export default function AppShell({ role, children }: { role: Role; children: Rea
               </div>
             </header>
 
-            <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            <main id="main-content" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
               <div className="app-enter">{children}</div>
             </main>
           </div>

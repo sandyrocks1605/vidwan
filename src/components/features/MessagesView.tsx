@@ -145,11 +145,12 @@ export default function MessagesView({ as = "teacher" }: { as?: "teacher" | "stu
 
   useEffect(() => {
     if (!selectedId) {
-      setMessages([]);
+      void Promise.resolve().then(() => setMessages([]));
       return;
     }
-    setLoadingThread(true);
     const init = async () => {
+      await Promise.resolve();
+      setLoadingThread(true);
       await loadMessages(selectedId);
       setLoadingThread(false);
       await loadConversations();

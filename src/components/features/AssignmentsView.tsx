@@ -79,8 +79,10 @@ export function AssignmentFormModal({
 
   useEffect(() => {
     if (open) {
-      setForm(initial);
-      setError("");
+      void Promise.resolve().then(() => {
+        setForm(initial);
+        setError("");
+      });
     }
   }, [open, initial]);
 
@@ -414,6 +416,7 @@ export default function AssignmentsView() {
   const [editing, setEditing] = useState<AssignmentFormValues>(blankAssignment());
   const [deleteTarget, setDeleteTarget] = useState<Assignment | null>(null);
   const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(0);
 
   const load = useCallback(async () => {
     setError("");
@@ -436,6 +439,7 @@ export default function AssignmentsView() {
         map.set(row.assignment_id, current);
       });
       setSubmissionCounts(map);
+      setNow(Date.now());
     } catch {
       setError("Assignments could not be loaded. If you just updated Vidwan, run supabase/2026_platform_upgrade.sql first.");
     } finally {
@@ -447,7 +451,7 @@ export default function AssignmentsView() {
     void Promise.resolve().then(load);
     const params = new URLSearchParams(window.location.search);
     const classId = params.get("class");
-    if (classId) setClassFilter(classId);
+    if (classId) void Promise.resolve().then(() => setClassFilter(classId));
   }, [load]);
 
   const classMap = useMemo(() => new Map(classes.map((item) => [item.id, item])), [classes]);
@@ -502,7 +506,7 @@ export default function AssignmentsView() {
   };
 
   const overdueCount = assignments.filter(
-    (item) => item.status === "PUBLISHED" && item.due_at && new Date(item.due_at).getTime() < Date.now()
+    (item) => item.status === "PUBLISHED" && item.due_at && new Date(item.due_at).getTime() < now
   ).length;
 
   return (
@@ -568,7 +572,7 @@ export default function AssignmentsView() {
             const counts = submissionCounts.get(item.id) ?? { submitted: 0, graded: 0 };
             const total = klass?.student_count ?? 0;
             const pct = total > 0 ? Math.round((counts.submitted / total) * 100) : 0;
-            const overdue = item.due_at ? new Date(item.due_at).getTime() < Date.now() : false;
+            const overdue = item.due_at ? new Date(item.due_at).getTime() < now : false;
             return (
               <article key={item.id} className="app-card app-card-hover p-5">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">

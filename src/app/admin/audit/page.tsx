@@ -101,10 +101,6 @@ export default function AdminAuditPage() {
   const safePage = Math.min(page, totalPages);
   const pageRows = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
-  useEffect(() => {
-    setPage(1);
-  }, [search, actionFilter, entityFilter]);
-
   const actionTone = (action: string) => (action === "insert" ? "success" : action === "delete" ? "danger" : "info");
 
   const counts = useMemo(() => {
@@ -141,15 +137,15 @@ export default function AdminAuditPage() {
         </div>
 
         <div className="grid gap-3 lg:grid-cols-[150px_170px_1fr]">
-          <select className="select" value={actionFilter} onChange={(event) => setActionFilter(event.target.value)} aria-label="Filter by action">
+          <select className="select" value={actionFilter} onChange={(event) => { setActionFilter(event.target.value); setPage(1); }} aria-label="Filter by action">
             <option value="">All actions</option>
             {actions.map((action) => <option key={action} value={action}>{action}</option>)}
           </select>
-          <select className="select" value={entityFilter} onChange={(event) => setEntityFilter(event.target.value)} aria-label="Filter by record type">
+          <select className="select" value={entityFilter} onChange={(event) => { setEntityFilter(event.target.value); setPage(1); }} aria-label="Filter by record type">
             <option value="">All record types</option>
             {entities.map((entity) => <option key={entity} value={entity}>{ENTITY_LABELS[entity] ?? entity}</option>)}
           </select>
-          <SearchInput value={search} onChange={setSearch} placeholder="Search by person, record or label…" />
+          <SearchInput value={search} onChange={(value) => { setSearch(value); setPage(1); }} placeholder="Search by person, record or label…" />
         </div>
 
         {loading ? (

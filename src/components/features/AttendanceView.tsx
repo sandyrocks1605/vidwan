@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { useAppSession } from "@/components/app/AppShell";
@@ -106,8 +107,10 @@ export default function AttendanceView() {
       nextMarks[record.student_id] = record.status;
       nextNotes[record.student_id] = record.note ?? "";
     });
-    setMarks(nextMarks);
-    setNotes(nextNotes);
+    void Promise.resolve().then(() => {
+      setMarks(nextMarks);
+      setNotes(nextNotes);
+    });
   }, [records, date]);
 
   const markedCount = roster.filter((student) => marks[student.student_id]).length;
@@ -252,7 +255,7 @@ export default function AttendanceView() {
           icon="checkSquare"
           title="No active classes yet"
           text="Create a class and add students before taking attendance."
-          action={<a href="/teacher/classes" className="btn btn-primary">Open classes</a>}
+          action={<Link href="/teacher/classes" className="btn btn-primary">Open classes</Link>}
         />
       ) : (
         <>

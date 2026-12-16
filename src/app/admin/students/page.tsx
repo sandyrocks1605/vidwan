@@ -34,6 +34,7 @@ type StudentForm = {
 };
 
 const emptyForm: StudentForm = { full_name: "", email: "", password: "", age: "", mun_experience: "", debate_experience: "", goals: "" };
+const PAGE_SIZE = 20;
 
 export default function AdminStudentsPage() {
   const toast = useToast();
@@ -45,6 +46,7 @@ export default function AdminStudentsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "ACTIVE" | "INACTIVE">("all");
   const [classFilter, setClassFilter] = useState("");
+  const [page, setPage] = useState(1);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState<StudentForm>(emptyForm);
@@ -115,6 +117,10 @@ export default function AdminStudentsPage() {
       return [student.full_name, student.email].some((value) => value.toLowerCase().includes(term));
     });
   }, [students, search, statusFilter, classFilter, studentClasses]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const activeCount = students.filter((student) => student.status === "ACTIVE").length;
   const unassigned = students.filter((student) => (studentClasses.get(student.user_id) ?? []).length === 0).length;
@@ -343,7 +349,10 @@ export default function AdminStudentsPage() {
               <button
                 key={option}
                 type="button"
-                onClick={() => setStatusFilter(option)}
+                onClick={() => {
+                  setStatusFilter(option);
+                  setPage(1);
+                }}
                 className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                   statusFilter === option ? "bg-white/[0.09] text-white" : "text-[var(--app-muted)] hover:text-white"
                 }`}
@@ -352,12 +361,12 @@ export default function AdminStudentsPage() {
               </button>
             ))}
           </div>
-          <select className="select" value={classFilter} onChange={(event) => setClassFilter(event.target.value)} aria-label="Filter by class">
+          <select className="select" value={classFilter} onChange={(event) => { setClassFilter(event.target.value); setPage(1); }} aria-label="Filter by class">
             <option value="">All classes</option>
             {classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
           <span className="hidden lg:block" />
-          <SearchInput value={search} onChange={setSearch} placeholder="Search by name or email…" />
+          <SearchInput value={search} onChange={(value) => { setSearch(value); setPage(1); }} placeholder="Search by name or email…" />
         </div>
 
         {loading ? (
@@ -369,6 +378,7 @@ export default function AdminStudentsPage() {
             text={students.length === 0 ? "Create a student account with a temporary password. They can sign in immediately." : "Try a different search, status or class."}
           />
         ) : (
+          <>
           <div className="app-card overflow-hidden">
             <div className="overflow-x-auto">
               <table className="data-table">
@@ -383,7 +393,7 @@ export default function AdminStudentsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((student) => {
+                  {paged.map((student) => {
                     const classIds = studentClasses.get(student.user_id) ?? [];
                     const canSubmit = student.permissions?.can_submit_assignments !== false;
                     return (
@@ -429,6 +439,20 @@ export default function AdminStudentsPage() {
               </table>
             </div>
           </div>
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-[var(--app-muted)]">Page {safePage} of {totalPages} · {filtered.length} students</p>
+              <div className="flex gap-2">
+                <button type="button" className="btn btn-secondary btn-sm" disabled={safePage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>
+                  <Icon name="chevronLeft" size={13} /> Previous
+                </button>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={safePage >= totalPages} onClick={() => setPage((value) => Math.min(totalPages, value + 1))}>
+                  Next <Icon name="chevronRight" size={13} />
+                </button>
+              </div>
+            </div>
+          )}
+          </>
         )}
 
         <Modal

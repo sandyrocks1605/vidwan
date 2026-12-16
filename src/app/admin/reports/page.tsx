@@ -40,6 +40,10 @@ type TeacherReport = {
   assignments: number;
   pendingGrading: number;
   avgScore: number | null;
+  inboxReceived: number;
+  inboxRead: number;
+  tasksOpen: number;
+  tasksOverdue: number;
 };
 
 export default function AdminReportsPage() {
@@ -55,15 +59,17 @@ export default function AdminReportsPage() {
     setError("");
     try {
       const supabase = getSupabaseClient();
-      const [studentRes, teacherRes, classRes, rosterRes, assignmentRes, attendanceRes] = await Promise.all([
+      const [studentRes, teacherRes, classRes, rosterRes, assignmentRes, attendanceRes, inboxItemRes, inboxStatusRes] = await Promise.all([
         supabase.from("student_profiles").select("user_id, status"),
         supabase.from("teacher_profiles").select("user_id, name, email, status"),
         supabase.from("classes").select("id, name, section, teacher_id, subject_id, is_archived"),
         supabase.from("class_students").select("class_id, student_id"),
         supabase.from("assignments").select("id, title, class_id, max_marks, status, created_by"),
         supabase.from("attendance").select("class_id, student_id, status").limit(20000),
+        supabase.from("teacher_inbox_items").select("id, type, recipient_id, due_at, publish_at"),
+        supabase.from("teacher_inbox_status").select("item_id, teacher_id, read_at, completed_at"),
       ]);
-      const firstError = [studentRes, teacherRes, classRes, rosterRes, assignmentRes, attendanceRes].find((res) => res.error)?.error;
+      const firstError = [studentRes, teacherRes, classRes, rosterRes, assignmentRes, attendanceRes, inboxItemRes, inboxStatusRes].find((res) => res.error)?.error;
       if (firstError) throw firstError;
 
       const studentList = (studentRes.data ?? []) as Array<{ user_id: string; status: string }>;
@@ -72,6 +78,9 @@ export default function AdminReportsPage() {
       const roster = (rosterRes.data ?? []) as Array<{ class_id: string; student_id: string }>;
       const assignments = (assignmentRes.data ?? []) as Array<{ id: string; class_id: string; max_marks: number | null; status: string }>;
       const attendanceRows = (attendanceRes.data ?? []) as Array<{ class_id: string; student_id: string; status: string }>;
+      const inboxItems = (inboxItemRes.data ?? []) as Array<{ id: string; type: string; recipient_id: string | null; due_at: string | null; publish_at: string }>;
+      const inboxStatuses = (inboxStatusRes.data ?? []) as Array<{ item_id: string; teacher_id: string; read_at: string | null; completed_at: string | null }>;
+      const nowMs = Date.now();
 
       let submissions: Array<{ assignment_id: string; status: string; marks: number | null }> = [];
       if (assignments.length > 0) {
@@ -140,6 +149,24 @@ export default function AdminReportsPage() {
             scoreCount += 1;
           }
         });
+        const teacherInbox = inboxItems.filter(
+          (item) =>
+            new Date(item.publish_at).getTime() <= nowMs &&
+            (item.recipient_id === null || item.recipient_id === teacher.user_id)
+        );
+        const teacherInboxIds = new Set(teacherInbox.map((item) => item.id));
+        const teacherStatuses = inboxStatuses.filter(
+          (row) => row.teacher_id === teacher.user_id && teacherInboxIds.has(row.item_id)
+        );
+        const statusByItem = new Map(teacherStatuses.map((row) => [row.item_id, row]));
+        const taskItems = teacherInbox.filter((item) => item.type === "TASK");
+        const tasksOpen = taskItems.filter((item) => !statusByItem.get(item.id)?.completed_at).length;
+        const tasksOverdue = taskItems.filter(
+          (item) =>
+            !statusByItem.get(item.id)?.completed_at &&
+            item.due_at &&
+            new Date(item.due_at).getTime() < nowMs
+        ).length;
         return {
           id: teacher.user_id,
           name: teacher.name,
@@ -150,6 +177,10 @@ export default function AdminReportsPage() {
           assignments: teacherAssignments.length,
           pendingGrading: pending,
           avgScore: scoreCount > 0 ? scoreSum / scoreCount : null,
+          inboxReceived: teacherInbox.length,
+          inboxRead: teacherStatuses.filter((row) => row.read_at).length,
+          tasksOpen,
+          tasksOverdue,
         };
       });
 
@@ -230,7 +261,7 @@ export default function AdminReportsPage() {
 
   const exportTeacherReport = () => {
     const rows: Array<Array<string | number | null>> = [
-      ["Teacher", "Email", "Status", "Classes", "Students", "Assignments", "Pending grading", "Average score %"],
+      ["Teacher", "Email", "Status", "Classes", "Students", "Assignments", "Pending grading", "Average score %", "Inbox received", "Inbox read", "Open tasks", "Overdue tasks"],
       ...teachers.map((item) => [
         item.name,
         item.email,
@@ -240,6 +271,10 @@ export default function AdminReportsPage() {
         item.assignments,
         item.pendingGrading,
         item.avgScore !== null ? Math.round(item.avgScore) : "",
+        item.inboxReceived,
+        item.inboxRead,
+        item.tasksOpen,
+        item.tasksOverdue,
       ]),
     ];
     downloadCsv(`vidwan-teacher-report-${todayISO()}.csv`, rows);
@@ -400,6 +435,9 @@ export default function AdminReportsPage() {
                         <th>Assignments</th>
                         <th>Pending grading</th>
                         <th>Average score</th>
+                        <th>Inbox read</th>
+                        <th>Open tasks</th>
+                        <th>Overdue tasks</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -415,6 +453,9 @@ export default function AdminReportsPage() {
                           <td>{item.assignments}</td>
                           <td>{item.pendingGrading > 0 ? <Badge tone="warning">{item.pendingGrading}</Badge> : <span className="text-xs text-[var(--app-faint)]">0</span>}</td>
                           <td>{item.avgScore !== null ? `${Math.round(item.avgScore)}%` : <span className="text-xs text-[var(--app-faint)]">—</span>}</td>
+                          <td>{item.inboxReceived > 0 ? `${item.inboxRead}/${item.inboxReceived}` : <span className="text-xs text-[var(--app-faint)]">—</span>}</td>
+                          <td>{item.tasksOpen > 0 ? <Badge tone="warning">{item.tasksOpen}</Badge> : <span className="text-xs text-[var(--app-faint)]">0</span>}</td>
+                          <td>{item.tasksOverdue > 0 ? <Badge tone="danger">{item.tasksOverdue}</Badge> : <span className="text-xs text-[var(--app-faint)]">0</span>}</td>
                         </tr>
                       ))}
                     </tbody>

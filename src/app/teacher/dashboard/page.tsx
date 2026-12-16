@@ -22,7 +22,9 @@ import type { Announcement, Assignment, Meeting, Submission } from "@/lib/types"
 type UpcomingMeeting = Meeting;
 
 export default function TeacherDashboardPage() {
-  const { name } = useAppSession();
+  const { name, role, permissions } = useAppSession();
+  const canCreateMeetings = role === "admin" || permissions.can_create_meetings !== false;
+  const canManageClasses = role === "admin" || permissions.can_manage_classes !== false;
   const [classes, setClasses] = useState<ClassInfo[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
@@ -32,6 +34,7 @@ export default function TeacherDashboardPage() {
   const [rosterCount, setRosterCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [now, setNow] = useState(0);
 
   const load = useCallback(async () => {
     setError("");
@@ -47,6 +50,7 @@ export default function TeacherDashboardPage() {
       ]);
       setMeetings((meetingResult.data ?? []) as Meeting[]);
       setAnnouncements((announcementResult.data ?? []) as Announcement[]);
+      setNow(Date.now());
 
       if (classIds.length === 0) {
         setAssignments([]);
@@ -116,10 +120,10 @@ export default function TeacherDashboardPage() {
   const upcomingDeadlines = useMemo(
     () =>
       assignments
-        .filter((item) => item.status === "PUBLISHED" && item.due_at && new Date(item.due_at).getTime() > Date.now())
+        .filter((item) => item.status === "PUBLISHED" && item.due_at && new Date(item.due_at).getTime() > now)
         .sort((a, b) => new Date(a.due_at as string).getTime() - new Date(b.due_at as string).getTime())
         .slice(0, 4),
-    [assignments]
+    [assignments, now]
   );
 
   const recentSubmissions = useMemo(() => submissions.slice(0, 5), [submissions]);
@@ -184,9 +188,11 @@ export default function TeacherDashboardPage() {
               <Link href="/teacher/assignments" className="btn btn-secondary">
                 <Icon name="clipboard" size={15} /> New assignment
               </Link>
-              <Link href="/teacher/meetings" className="btn btn-primary">
-                <Icon name="video" size={15} /> Create Google Meet
-              </Link>
+              {canCreateMeetings && (
+                <Link href="/teacher/meetings" className="btn btn-primary">
+                  <Icon name="video" size={15} /> Create Google Meet
+                </Link>
+              )}
             </>
           }
         />
@@ -235,7 +241,7 @@ export default function TeacherDashboardPage() {
                 icon="cap"
                 title="Create your first class"
                 text="Classes are the home for your students, materials, assignments, attendance and Google Meet sessions."
-                action={<Link href="/teacher/classes" className="btn btn-primary"><Icon name="plus" size={15} /> Create a class</Link>}
+                action={canManageClasses ? <Link href="/teacher/classes" className="btn btn-primary"><Icon name="plus" size={15} /> Create a class</Link> : undefined}
               />
             ) : (
               <>
