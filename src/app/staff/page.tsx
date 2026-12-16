@@ -1,4 +1,7 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
+
+import PointerEffects from "@/components/PointerEffects";
 
 const workspaces = [
   {
@@ -8,7 +11,6 @@ const workspaces = [
     description: "Meetings, students, announcements and the teacher workspace.",
     href: "/teacher/login",
     action: "Open workspace",
-    tone: "blue",
   },
   {
     number: "02",
@@ -17,104 +19,108 @@ const workspaces = [
     description: "Students, teachers and the running of the Vidwan platform.",
     href: "/admin/login",
     action: "Open workspace",
-    tone: "coral",
   },
 ];
 
-const toneClasses: Record<string, string> = {
-  blue: "bg-[#0061FF] text-white",
-  coral: "bg-[#FF8C69] text-[#1E1919]",
-};
-
 export default function StaffAccessPage() {
   return (
-    <main className="min-h-[100dvh] overflow-x-hidden bg-[#F7F5F2] text-[#1E1919]">
-      <div className="mx-auto flex min-h-[100dvh] w-full max-w-[1180px] flex-col px-5 sm:px-10">
-        <header className="flex h-20 shrink-0 items-center justify-between gap-6 border-b border-[#E2DDD7]">
+    <main className="relative min-h-[100dvh] overflow-hidden bg-[#07111f] text-[#f4f7fc]">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[600px]"
+        style={{
+          background:
+            "radial-gradient(ellipse 50% 60% at 70% 0%, rgba(71,123,250,0.12), transparent 70%)",
+        }}
+      />
+
+      <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-[1180px] flex-col px-6 sm:px-10">
+        <header className="flex h-20 shrink-0 items-center justify-between gap-6 border-b border-white/[0.08]">
           <Link
             href="/"
             aria-label="Vidwan home"
-            className="inline-flex items-center gap-2.5 text-[23px] font-extrabold tracking-[-0.045em] text-[#1E1919]"
+            className="inline-flex items-center text-[12.5px] font-medium tracking-[0.38em]"
           >
-            <span
-              aria-hidden="true"
-              className="grid h-8 w-8 place-items-center rounded-[10px] bg-[#0061FF] text-[16px] font-extrabold leading-none text-white"
-            >
-              V
-            </span>
-            Vidwan
+            VIDWAN
           </Link>
 
           <Link
             href="/"
-            className="inline-flex min-h-11 items-center rounded-full px-4 text-[14px] font-semibold text-[#3B3632] transition hover:bg-white hover:text-[#1E1919] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0061FF]"
+            className="inline-flex min-h-11 items-center font-mono text-[9px] uppercase tracking-[0.2em] text-[#91a2b8] transition hover:text-white"
           >
             ← Back to Vidwan
           </Link>
         </header>
 
-        <div className="grid flex-1 content-center gap-12 py-14 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:gap-20">
-          <div>
-            <p className="inline-flex items-center gap-2.5 text-[12px] font-bold uppercase tracking-[0.12em] text-[#0050D2]">
-              <span aria-hidden="true" className="h-0.5 w-7 rounded-full bg-[#0061FF]" />
+        <div className="grid flex-1 content-center gap-12 py-16 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-24">
+          <div className="public-enter">
+            <p className="flex items-center gap-3 font-mono text-[9.2px] uppercase tracking-[0.22em] text-[#91a2b8]">
+              <span aria-hidden="true" className="h-px w-6 bg-[#477bfa]" />
               Restricted access
             </p>
 
-            <h1 className="mt-6 text-[clamp(2.8rem,6vw,4rem)] font-extrabold leading-[0.96] tracking-[-0.055em]">
+            <h1 className="mt-7 text-[2.9rem] font-normal leading-[0.96] tracking-[-0.048em] sm:text-[3.6rem]">
               Staff
-              <span className="block text-[#0061FF]">access.</span>
+              <span className="block text-white/40">access.</span>
             </h1>
 
-            <p className="mt-6 max-w-[36ch] text-[17px] leading-[1.65] text-[#5A5551]">
+            <p className="mt-7 max-w-[36ch] text-[14.6px] leading-[1.75] text-[#91a2b8]">
               Select the Vidwan workspace you are authorised to enter.
             </p>
 
-            <p className="mt-10 max-w-[34ch] text-[12px] font-semibold uppercase leading-[1.9] tracking-[0.1em] text-[#8A837D]">
+            <p className="mt-12 max-w-[32ch] font-mono text-[8.4px] uppercase leading-[1.9] tracking-[0.16em] text-[#91a2b8]/45">
               Access is controlled by Vidwan authorisation
             </p>
           </div>
 
-          <div className="grid gap-5">
-            {workspaces.map((workspace) => (
+          <div className="border-t border-white/[0.08]">
+            {workspaces.map((workspace, index) => (
               <Link
                 key={workspace.number}
                 href={workspace.href}
-                className="group flex flex-col gap-5 rounded-[28px] border border-[#E2DDD7] bg-white p-7 no-underline shadow-[0_18px_50px_rgba(30,25,25,0.05)] transition duration-200 hover:-translate-y-1 hover:border-[#1E1919] hover:shadow-[0_24px_60px_rgba(30,25,25,0.1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0061FF] sm:flex-row sm:items-start sm:gap-7 sm:p-8"
+                className="group public-enter grid grid-cols-[32px_1fr_auto] items-start gap-x-4 gap-y-3 border-b border-white/[0.08] py-7 text-inherit no-underline sm:grid-cols-[40px_1fr_auto] sm:gap-x-6 sm:py-8"
+                style={{ "--enter-delay": `${160 + index * 90}ms` } as CSSProperties}
               >
-                <span
-                  aria-hidden="true"
-                  className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-[16px] font-extrabold tracking-[0.04em] ${toneClasses[workspace.tone]}`}
-                >
+                <span className="pt-1 font-mono text-[8.6px] tracking-[0.16em] text-[#91a2b8]/50 transition group-hover:text-[#477bfa]">
                   {workspace.number}
                 </span>
 
-                <span className="min-w-0 flex-1">
-                  <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#8A837D]">
+                <span>
+                  <span className="font-mono text-[8.2px] uppercase tracking-[0.18em] text-[#91a2b8]/55">
                     {workspace.label}
                   </span>
-                  <span className="mt-2 block text-[1.7rem] font-extrabold leading-tight tracking-[-0.045em] text-[#1E1919] sm:text-[1.95rem]">
+                  <span className="mt-2 block text-[1.5rem] font-normal leading-tight tracking-[-0.03em] sm:text-[1.75rem]">
                     {workspace.title}
                   </span>
-                  <span className="mt-2 block max-w-[40ch] text-[15.5px] leading-[1.65] text-[#5A5551]">
+                  <span className="mt-2 block max-w-[38ch] text-[13.4px] leading-[1.7] text-[#91a2b8]">
                     {workspace.description}
                   </span>
-                  <span className="mt-5 inline-flex items-center gap-2 border-b border-[#1E1919]/25 pb-1 text-[14px] font-semibold text-[#1E1919] transition group-hover:border-[#0061FF] group-hover:text-[#0050D2]">
+                  <span className="mt-5 inline-flex items-center gap-2 border-b border-white/[0.14] pb-1 text-[12.4px] text-white/80 transition group-hover:border-[#477bfa] group-hover:text-white">
                     {workspace.action}
-                    <span aria-hidden="true" className="transition group-hover:translate-x-1">
+                    <span aria-hidden="true" className="transition group-hover:translate-x-0.5">
                       →
                     </span>
                   </span>
+                </span>
+
+                <span
+                  aria-hidden="true"
+                  className="pt-1 text-sm text-[#91a2b8]/40 transition group-hover:translate-x-0.5 group-hover:text-[#477bfa]"
+                >
+                  ↗
                 </span>
               </Link>
             ))}
           </div>
         </div>
 
-        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#E2DDD7] py-5 text-[12px] font-semibold uppercase tracking-[0.1em] text-[#8A837D]">
+        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] py-5 font-mono text-[8.2px] uppercase tracking-[0.18em] text-[#91a2b8]/45">
           <span>Think · Speak · Lead</span>
           <span>Vidwan · Staff</span>
         </footer>
       </div>
+
+      <PointerEffects />
     </main>
   );
 }
