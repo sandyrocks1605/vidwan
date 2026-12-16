@@ -383,6 +383,7 @@ export default function HomePage() {
   const [activeStage, setActiveStage] = useState(0);
   const siteRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLElement>(null);
+  const heroRef = useRef<HTMLElement>(null);
   const stage = stages[activeStage];
 
   useEffect(() => {
@@ -449,6 +450,36 @@ export default function HomePage() {
     return () => {
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", onResize);
+    };
+  }, []);
+
+  useEffect(() => {
+    const hero = heroRef.current;
+    if (!hero) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    let frame = 0;
+
+    const update = () => {
+      frame = 0;
+      const bounds = hero.getBoundingClientRect();
+      const height = Math.max(1, hero.offsetHeight);
+      const progress = Math.min(1, Math.max(0, -bounds.top / height));
+      hero.style.setProperty("--hero-scroll", progress.toFixed(4));
+    };
+
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+
+    update();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      if (frame) window.cancelAnimationFrame(frame);
     };
   }, []);
 
@@ -526,14 +557,16 @@ export default function HomePage() {
         </div>
       )}
 
-      <section className={styles.hero} aria-labelledby="hero-title">
+      <section className={styles.hero} aria-labelledby="hero-title" ref={heroRef}>
         <div className={styles.wrap}>
           <p className={styles.eyebrow}>
             <span aria-hidden="true" />
             Model United Nations · Debate · Leadership
           </p>
 
-          <HeroWord />
+          <div className={styles.heroWordLayer}>
+            <HeroWord />
+          </div>
 
           <span className={styles.heroRule} aria-hidden="true" />
 
@@ -855,7 +888,7 @@ export default function HomePage() {
 
       <footer className={styles.footer}>
         <div className={styles.wrap}>
-          <div className={styles.footerTop}>
+          <div className={styles.footerTop} data-reveal>
             <div className={styles.footerBrand}>
               <Link href="/" aria-label="Vidwan home">
                 <Wordmark />
@@ -882,7 +915,7 @@ export default function HomePage() {
             </nav>
           </div>
 
-          <div className={styles.footerBottom}>
+          <div className={styles.footerBottom} data-reveal>
             <span>© {new Date().getFullYear()} Vidwan. All rights reserved.</span>
             <span>MUN · Debate · Youth leadership</span>
           </div>

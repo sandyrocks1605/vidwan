@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useRef, useState } from "react";
+import { type CSSProperties, type FormEvent, useRef, useState } from "react";
 import Link from "next/link";
 
 import PointerEffects from "@/components/PointerEffects";
@@ -204,7 +204,7 @@ export default function RegisterPage() {
         </header>
 
         <div className="mt-14 grid gap-12 lg:mt-20 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-20">
-          <div className="lg:sticky lg:top-16 lg:self-start">
+          <div className="public-enter lg:sticky lg:top-16 lg:self-start">
             <p className="flex items-center gap-3 font-mono text-[9.2px] uppercase tracking-[0.22em] text-[#91a2b8]">
               <span aria-hidden="true" className="h-px w-6 bg-[#477bfa]" />
               Registration
@@ -238,7 +238,11 @@ export default function RegisterPage() {
             </ol>
           </div>
 
-          <section aria-labelledby="registration-title">
+          <section
+            aria-labelledby="registration-title"
+            className="public-enter"
+            style={{ "--enter-delay": "120ms" } as CSSProperties}
+          >
             {isSubmitted ? (
               <div className="rounded-[4px] border border-white/[0.08] bg-[#0b192b] px-7 py-16 sm:px-12 sm:py-24">
                 <p className="flex items-center gap-3 font-mono text-[9.2px] uppercase tracking-[0.22em] text-[#91a2b8]">

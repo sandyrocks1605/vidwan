@@ -11,6 +11,8 @@
   --line: rgba(255, 255, 255, 0.08);
   --line-strong: rgba(255, 255, 255, 0.14);
   --mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", monospace;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
 
   position: relative;
   isolation: isolate;
@@ -43,14 +45,14 @@
   inset: 0 0 auto;
   z-index: 60;
   border-bottom: 1px solid transparent;
-  transition: background-color 0.45s ease, border-color 0.45s ease;
+  transition: background-color 0.5s var(--ease-out), border-color 0.5s var(--ease-out);
 }
 
 .header[data-scrolled="true"] {
-  background: rgba(7, 17, 31, 0.965);
+  background: rgba(7, 17, 31, 0.72);
   border-bottom-color: var(--line);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
 }
 
 .headerInner {
@@ -175,26 +177,32 @@
     var(--magnet-x, 0px),
     calc(var(--magnet-y, 0px) + var(--magnet-lift, 0px)),
     0
-  );
-  transition: background-color 0.3s ease, transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
-    box-shadow 0.3s ease;
+  ) scale(var(--magnet-scale, 1));
+  transition: background-color 0.35s ease, transform 0.5s var(--ease-out),
+    box-shadow 0.35s ease;
 }
 
 .headerCta:hover {
-  --magnet-lift: -1px;
+  --magnet-lift: -2px;
+  --magnet-scale: 1.02;
   background: #ffffff;
-  box-shadow: 0 12px 24px -18px rgba(0, 0, 0, 0.9);
+  box-shadow: 0 16px 30px -18px rgba(0, 0, 0, 0.95);
+}
+
+.headerCta:active {
+  --magnet-lift: 0px;
+  --magnet-scale: 0.97;
 }
 
 .headerCta:hover .arrow {
-  transform: translateX(2px);
+  transform: translateX(3px);
 }
 
 .arrow {
   width: 13px;
   height: 13px;
   flex-shrink: 0;
-  transition: transform 0.3s ease;
+  transition: transform 0.45s var(--ease-spring);
 }
 
 .scrollProgress {
@@ -298,6 +306,7 @@
 /* ------------------------------------------------------------------ hero */
 
 .hero {
+  --hero-scroll: 0;
   position: relative;
   padding-top: calc(72px + clamp(56px, 9vh, 108px));
   padding-bottom: clamp(40px, 6vw, 72px);
@@ -311,7 +320,8 @@
   top: -240px;
   width: min(1160px, 130%);
   height: 760px;
-  transform: translateX(-50%);
+  transform: translate3d(-50%, calc(var(--hero-scroll, 0) * 140px), 0)
+    scale(calc(1 + var(--hero-scroll, 0) * 0.12));
   background: radial-gradient(
     ellipse 52% 60% at 50% 30%,
     rgba(71, 123, 250, 0.15),
@@ -322,6 +332,15 @@
 
 .hero .wrap {
   position: relative;
+}
+
+.heroWordLayer {
+  transform: translate3d(0, calc(var(--hero-scroll, 0) * -42px), 0);
+}
+
+.heroCopy {
+  transform: translate3d(0, calc(var(--hero-scroll, 0) * 22px), 0);
+  animation: heroFadeIn 1s var(--ease-out) 0.35s both;
 }
 
 .heroGrid {
@@ -337,6 +356,7 @@
   align-items: center;
   gap: 14px;
   margin: 0;
+  transform: translate3d(0, calc(var(--hero-scroll, 0) * -18px), 0);
   font-family: var(--mono);
   font-size: 9.4px;
   letter-spacing: 0.22em;
@@ -464,9 +484,9 @@
     var(--magnet-x, 0px),
     calc(var(--magnet-y, 0px) + var(--magnet-lift, 0px)),
     0
-  );
-  transition: transform 0.35s cubic-bezier(0.22, 0.61, 0.36, 1), background-color 0.3s ease,
-    border-color 0.3s ease, color 0.3s ease, box-shadow 0.35s ease;
+  ) scale(var(--magnet-scale, 1));
+  transition: transform 0.5s var(--ease-out), background-color 0.35s ease,
+    border-color 0.35s ease, color 0.35s ease, box-shadow 0.4s ease;
 }
 
 .primaryButton {
@@ -475,18 +495,21 @@
 }
 
 .primaryButton:hover {
-  --magnet-lift: -1px;
+  --magnet-lift: -2px;
+  --magnet-scale: 1.02;
   background: #ffffff;
-  box-shadow: 0 16px 32px -22px rgba(0, 0, 0, 0.95);
+  box-shadow: 0 18px 36px -22px rgba(0, 0, 0, 0.95);
 }
 
 .primaryButton:hover .arrow {
-  transform: translateX(2px);
+  transform: translateX(3px);
 }
 
 .primaryButton:active,
-.ghostButton:active {
+.ghostButton:active,
+.headerCta:active {
   --magnet-lift: 0px;
+  --magnet-scale: 0.97;
 }
 
 .ghostButton {
@@ -495,8 +518,9 @@
 }
 
 .ghostButton:hover {
-  border-color: rgba(255, 255, 255, 0.24);
-  background: rgba(255, 255, 255, 0.03);
+  --magnet-lift: -2px;
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.045);
   color: var(--text);
 }
 
@@ -506,6 +530,8 @@
   border: 1px solid var(--line);
   border-radius: 4px;
   background: linear-gradient(180deg, rgba(16, 35, 58, 0.55), rgba(11, 25, 43, 0.32));
+  transform: translate3d(0, calc(var(--hero-scroll, 0) * 56px), 0);
+  animation: heroFadeIn 1s var(--ease-out) 0.5s both;
 }
 
 .panelHead,
@@ -561,6 +587,7 @@
   font-weight: 450;
   letter-spacing: -0.005em;
   color: rgba(244, 247, 252, 0.9);
+  transition: transform 0.5s var(--ease-out), color 0.35s ease;
 }
 
 .panelRow i {
@@ -570,14 +597,20 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: rgba(145, 162, 184, 0.4);
+  transition: color 0.35s ease;
 }
 
 .panelRow:hover {
   background: rgba(71, 123, 250, 0.07);
 }
 
-.panelRow:hover span {
+.panelRow:hover span,
+.panelRow:hover i {
   color: var(--accent);
+}
+
+.panelRow:hover strong {
+  transform: translateX(4px);
 }
 
 /* ------------------------------------------------------- shared section bits */
@@ -692,6 +725,12 @@
 .principle {
   padding-top: 18px;
   border-top: 1px solid var(--line);
+  transition: translate 0.55s var(--ease-out), border-color 0.45s ease;
+}
+
+.principle:hover {
+  translate: 0 -4px;
+  border-top-color: rgba(71, 123, 250, 0.55);
 }
 
 .principle header {
@@ -1042,6 +1081,7 @@
   font-size: 14.6px;
   font-weight: 430;
   letter-spacing: -0.012em;
+  transition: transform 0.45s var(--ease-out);
 }
 
 .stageButton i {
@@ -1068,6 +1108,10 @@
 
 .stageButton:hover {
   color: var(--text);
+}
+
+.stageButton:hover strong {
+  transform: translateX(3px);
 }
 
 .stageButton[aria-pressed="true"] {
@@ -1270,7 +1314,7 @@
   font-weight: 400;
   line-height: 1.1;
   letter-spacing: -0.03em;
-  transition: color 0.35s ease;
+  transition: color 0.35s ease, transform 0.55s var(--ease-out);
 }
 
 .programName span {
@@ -1299,6 +1343,10 @@
 
 .programRow:hover .programNumber {
   color: var(--accent);
+}
+
+.programRow:hover .programName {
+  transform: translateX(8px);
 }
 
 .programRow:hover .programArrow {
@@ -1349,6 +1397,12 @@
 .capability {
   padding: 22px 32px 28px 0;
   border-top: 1px solid var(--line);
+  transition: translate 0.55s var(--ease-out), border-color 0.45s ease;
+}
+
+.capability:hover {
+  translate: 0 -4px;
+  border-top-color: rgba(71, 123, 250, 0.55);
 }
 
 .capability span {
@@ -1455,11 +1509,16 @@
   font-weight: 300;
   line-height: 1;
   color: rgba(145, 162, 184, 0.6);
-  transition: transform 0.35s cubic-bezier(0.22, 0.61, 0.36, 1), color 0.3s ease;
+  transition: transform 0.5s var(--ease-spring), color 0.3s ease;
 }
 
 .faqItem summary:hover {
   color: var(--text);
+}
+
+.faqItem summary:hover b {
+  color: var(--text);
+  transform: rotate(90deg);
 }
 
 .faqItem[open] summary b {
@@ -1592,11 +1651,12 @@
   color: rgba(244, 247, 252, 0.7);
   font-size: 12.8px;
   text-decoration: none;
-  transition: color 0.3s ease;
+  transition: color 0.3s ease, transform 0.45s var(--ease-out);
 }
 
 .footerNav a:hover {
   color: var(--text);
+  transform: translateX(3px);
 }
 
 .footerBottom {
@@ -1615,17 +1675,35 @@
 
 /* --------------------------------------------------------------- motion */
 
+.site[data-motion-ready="true"] .hero::before,
+.site[data-motion-ready="true"] .heroWordLayer,
+.site[data-motion-ready="true"] .eyebrow,
+.site[data-motion-ready="true"] .heroCopy,
+.site[data-motion-ready="true"] .heroPanel {
+  will-change: transform;
+}
+
 .site[data-motion-ready="true"] [data-reveal] {
   opacity: 0;
-  transform: translateY(18px);
-  transition: opacity 0.85s cubic-bezier(0.22, 0.61, 0.36, 1),
-    transform 0.85s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transform: translate3d(0, 28px, 0) scale(0.985);
+  transition: opacity 0.95s var(--ease-out), transform 0.95s var(--ease-out);
   transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
 }
 
 .site[data-motion-ready="true"] [data-reveal][data-revealed="true"] {
   opacity: 1;
-  transform: none;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+@keyframes heroFadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes panelIn {
@@ -1961,6 +2039,30 @@
     transition: none;
   }
 
+  .hero {
+    --hero-scroll: 0;
+  }
+
+  .hero::before {
+    transform: translateX(-50%);
+  }
+
+  .heroWordLayer,
+  .heroCopy,
+  .heroPanel,
+  .eyebrow {
+    transform: none;
+  }
+
+  .site[data-motion-ready="true"] .hero::before,
+  .site[data-motion-ready="true"] .heroWordLayer,
+  .site[data-motion-ready="true"] .eyebrow,
+  .site[data-motion-ready="true"] .heroCopy,
+  .site[data-motion-ready="true"] .heroPanel,
+  .site[data-motion-ready="true"] [data-reveal] {
+    will-change: auto;
+  }
+
   .runway {
     height: auto;
   }
@@ -2014,7 +2116,9 @@
 
   .stageContent,
   .faqItem p,
-  .mobileMenu {
+  .mobileMenu,
+  .heroCopy,
+  .heroPanel {
     animation: none;
   }
 
@@ -2025,12 +2129,46 @@
   .arrow,
   .nav a::after,
   .stageButton,
+  .stageButton strong,
   .stageButton::before,
   .programArrow,
+  .programName,
   .programRow::after,
   .programRow::before,
-  .faqItem summary b {
+  .faqItem summary b,
+  .principle,
+  .capability,
+  .panelRow strong,
+  .panelRow i,
+  .footerNav a {
     transition: none;
+  }
+
+  .primaryButton:hover,
+  .ghostButton:hover,
+  .headerCta:hover,
+  .primaryButton:active,
+  .ghostButton:active,
+  .headerCta:active,
+  .principle:hover,
+  .capability:hover,
+  .programRow:hover .programName,
+  .panelRow:hover strong,
+  .stageButton:hover strong,
+  .footerNav a:hover {
+    transform: none;
+    --magnet-lift: 0px;
+    --magnet-scale: 1;
+  }
+
+  .faqItem[open] summary b,
+  .faqItem summary:hover b {
+    transform: none;
+  }
+
+  .principle:hover,
+  .capability:hover {
+    translate: none;
   }
 
   .letter > span {

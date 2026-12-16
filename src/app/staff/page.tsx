@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
 
 import PointerEffects from "@/components/PointerEffects";
@@ -52,7 +53,7 @@ export default function StaffAccessPage() {
         </header>
 
         <div className="grid flex-1 content-center gap-12 py-16 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-24">
-          <div>
+          <div className="public-enter">
             <p className="flex items-center gap-3 font-mono text-[9.2px] uppercase tracking-[0.22em] text-[#91a2b8]">
               <span aria-hidden="true" className="h-px w-6 bg-[#477bfa]" />
               Restricted access
@@ -73,11 +74,12 @@ export default function StaffAccessPage() {
           </div>
 
           <div className="border-t border-white/[0.08]">
-            {workspaces.map((workspace) => (
+            {workspaces.map((workspace, index) => (
               <Link
                 key={workspace.number}
                 href={workspace.href}
-                className="group grid grid-cols-[32px_1fr_auto] items-start gap-x-4 gap-y-3 border-b border-white/[0.08] py-7 text-inherit no-underline sm:grid-cols-[40px_1fr_auto] sm:gap-x-6 sm:py-8"
+                className="group public-enter grid grid-cols-[32px_1fr_auto] items-start gap-x-4 gap-y-3 border-b border-white/[0.08] py-7 text-inherit no-underline sm:grid-cols-[40px_1fr_auto] sm:gap-x-6 sm:py-8"
+                style={{ "--enter-delay": `${160 + index * 90}ms` } as CSSProperties}
               >
                 <span className="pt-1 font-mono text-[8.6px] tracking-[0.16em] text-[#91a2b8]/50 transition group-hover:text-[#477bfa]">
                   {workspace.number}
