@@ -31,6 +31,7 @@ const NAV: Record<Role, NavItem[]> = {
     { label: "Classes", href: "/admin/classes", icon: "cap" },
     { label: "Academics", href: "/admin/academics", icon: "layers" },
     { label: "Meetings", href: "/admin/meetings", icon: "video" },
+    { label: "Teacher inbox", href: "/admin/teacher-inbox", icon: "mail" },
     { label: "Announcements", href: "/admin/announcements", icon: "bell" },
     { label: "Reports", href: "/admin/reports", icon: "chart" },
     { label: "Audit log", href: "/admin/audit", icon: "shield" },
@@ -47,6 +48,7 @@ const NAV: Record<Role, NavItem[]> = {
     { label: "Timetable", href: "/teacher/timetable", icon: "calendar" },
     { label: "Meetings", href: "/teacher/meetings", icon: "video" },
     { label: "Messages", href: "/teacher/messages", icon: "message" },
+    { label: "From admin", href: "/teacher/inbox", icon: "mail" },
     { label: "Announcements", href: "/teacher/announcements", icon: "send" },
   ],
   student: [

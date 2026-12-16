@@ -208,6 +208,28 @@ export type StudentProfile = {
   permissions?: { can_submit_assignments?: boolean; can_view_resources?: boolean };
 };
 
+export type TeacherInboxItem = {
+  id: string;
+  created_by: string | null;
+  recipient_id: string | null;
+  type: "NOTE" | "PDF" | "MESSAGE" | "TASK";
+  title: string;
+  body: string;
+  file_path: string | null;
+  file_name: string | null;
+  file_size: number | null;
+  due_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type TeacherInboxStatus = {
+  item_id: string;
+  teacher_id: string;
+  read_at: string | null;
+  completed_at: string | null;
+};
+
 export type TeacherProfile = {
   id?: string;
   user_id: string;

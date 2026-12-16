@@ -186,6 +186,29 @@ export function GlobalSearch({
           );
         }
 
+        if (role === "admin" || role === "teacher") {
+          jobs.push(
+            Promise.resolve(
+              supabase
+                .from("teacher_inbox_items")
+                .select("id, title, type")
+                .ilike("title", like)
+                .limit(4)
+            ).then(({ data }) => {
+              (data ?? []).forEach((row: Record<string, unknown>) => {
+                found.push({
+                  id: `inbox-${row.id}`,
+                  title: String(row.title),
+                  subtitle: `From admin · ${String(row.type)}`,
+                  group: "From admin",
+                  icon: "mail",
+                  href: role === "admin" ? "/admin/teacher-inbox" : "/teacher/inbox",
+                });
+              });
+            })
+          );
+        }
+
         if (role === "admin") {
           jobs.push(
             Promise.resolve(

@@ -37,6 +37,7 @@ const ENTITY_LABELS: Record<string, string> = {
   resources: "Study material",
   meetings: "Meeting",
   announcements: "Announcement",
+  teacher_inbox_items: "Teacher inbox item",
   subjects: "Subject",
   academic_terms: "Academic term",
   platform_settings: "Setting",
