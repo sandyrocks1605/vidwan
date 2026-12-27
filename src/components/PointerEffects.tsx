@@ -19,7 +19,7 @@ function clamp(value: number, min: number, max: number) {
  * hidden and only wake up on fine pointers with motion allowed, so touch and
  * reduced-motion visitors keep the native cursor and a still page.
  */
-export default function PointerEffects() {
+export default function PointerEffects({ tone = "dark" }: { tone?: "dark" | "light" }) {
   const dotRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
   const glowRef = useRef<HTMLDivElement>(null);
@@ -102,8 +102,10 @@ export default function PointerEffects() {
 
     const onPointerOver = (event: PointerEvent) => {
       const target = event.target as Element | null;
+      const dragTarget = target?.closest('[data-cursor="drag"]');
       const interactive = target?.closest("a, button, summary, [data-cursor]");
       ring.dataset.active = interactive ? "true" : "false";
+      ring.dataset.label = dragTarget ? "drag" : "";
 
       // Text fields keep the native I-beam to themselves.
       const field = target?.closest("input, textarea, select");
@@ -112,7 +114,9 @@ export default function PointerEffects() {
       ring.dataset.visible = dotsVisible;
     };
 
-    const onPointerDown = () => {
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      ring.dataset.label = target?.closest('[data-cursor="drag"]') ? "drag" : "";
       ring.dataset.pressed = "true";
     };
 
@@ -168,16 +172,24 @@ export default function PointerEffects() {
 
   return (
     <>
-      <div ref={glowRef} className={styles.backlight} data-visible="false" aria-hidden="true" />
+      <div
+        ref={glowRef}
+        className={styles.backlight}
+        data-visible="false"
+        data-tone={tone}
+        aria-hidden="true"
+      />
       <div
         ref={ringRef}
         className={styles.ring}
         data-visible="false"
         data-active="false"
         data-pressed="false"
+        data-label=""
+        data-tone={tone}
         aria-hidden="true"
       />
-      <div ref={dotRef} className={styles.dot} data-visible="false" aria-hidden="true" />
+      <div ref={dotRef} className={styles.dot} data-visible="false" data-tone={tone} aria-hidden="true" />
     </>
   );
 }

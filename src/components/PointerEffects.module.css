@@ -24,11 +24,24 @@
   opacity: 1;
 }
 
+.backlight[data-tone="light"] {
+  background: radial-gradient(
+    circle at center,
+    rgba(47, 92, 255, 0.15),
+    rgba(47, 92, 255, 0.04) 44%,
+    transparent 70%
+  );
+  mix-blend-mode: normal;
+}
+
 .ring {
   position: fixed;
   top: 0;
   left: 0;
   z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 30px;
   height: 30px;
   margin: -15px 0 0 -15px;
@@ -43,6 +56,21 @@
   will-change: transform;
 }
 
+.ring[data-tone="light"] {
+  border-color: rgba(13, 13, 13, 0.34);
+}
+
+.ring::after {
+  content: "";
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
 .ring[data-visible="true"] {
   opacity: 1;
 }
@@ -55,12 +83,48 @@
   background: rgba(71, 123, 250, 0.1);
 }
 
+.ring[data-tone="light"][data-active="true"] {
+  border-color: rgba(13, 13, 13, 0.5);
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.ring[data-label="drag"] {
+  width: 74px;
+  height: 74px;
+  margin: -37px 0 0 -37px;
+  border-color: rgba(214, 228, 250, 0.3);
+  background: rgba(7, 20, 38, 0.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.ring[data-label="drag"]::after {
+  content: "DRAG";
+  color: rgba(244, 247, 252, 0.88);
+  opacity: 1;
+}
+
+.ring[data-tone="light"][data-label="drag"] {
+  border-color: rgba(13, 13, 13, 0.24);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.ring[data-tone="light"][data-label="drag"]::after {
+  color: rgba(13, 13, 13, 0.72);
+}
+
 .ring[data-pressed="true"] {
   width: 18px;
   height: 18px;
   margin: -9px 0 0 -9px;
   border-color: rgba(138, 169, 255, 0.9);
   background: rgba(71, 123, 250, 0.18);
+}
+
+.ring[data-label="drag"][data-pressed="true"] {
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
 }
 
 .dot {
@@ -82,6 +146,11 @@
 
 .dot[data-visible="true"] {
   opacity: 1;
+}
+
+.dot[data-tone="light"] {
+  background: #0d0d0d;
+  box-shadow: 0 0 14px rgba(47, 92, 255, 0.5);
 }
 
 @media (prefers-reduced-motion: reduce) {
